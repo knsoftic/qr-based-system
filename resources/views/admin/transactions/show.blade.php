@@ -3,6 +3,7 @@
 @section('title', $payment->transaction_id)
 
 @section('content')
+    @php($canEditCallback = auth()->user()->hasPermission('callbacks.resend'))
     <div class="page-head">
         <div>
             <h1 class="mono">{{ $payment->transaction_id }}</h1>
@@ -63,7 +64,14 @@
                     <dt>Description</dt><dd>{{ $payment->description ?? '—' }}</dd>
                     <dt>Customer</dt>
                     <dd>{{ collect([$payment->customer_name, $payment->customer_email, $payment->customer_phone])->filter()->implode(' · ') ?: '—' }}</dd>
-                    <dt>Callback URL</dt><dd class="mono">{{ $payment->callback_url ?: ($payment->merchant->callback_url ?: '—') }}</dd>
+                    <dt>Callback URL</dt>
+                    <dd>
+                        <span class="mono">{{ $payment->callback_url ?: ($payment->merchant->callback_url ?: '—') }}</span>
+                        @if (! $payment->callback_url && $payment->merchant->callback_url)<span class="muted">(merchant default)</span>@endif
+                        @if ($canEditCallback)
+                            · <a href="#callback">Edit</a>
+                        @endif
+                    </dd>
                     <dt>Client IP</dt><dd class="mono">{{ $payment->client_ip ?? '—' }}</dd>
                     @if ($payment->metadata)
                         <dt>Metadata</dt><dd><pre class="json">{{ json_encode($payment->metadata, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre></dd>
@@ -128,8 +136,35 @@
         </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="callback">
         <div class="card-head"><h2>Callback deliveries</h2></div>
+        @if ($canEditCallback)
+            <div class="card-body" style="border-bottom: 1px solid var(--border)">
+                <form method="POST" action="{{ route('admin.transactions.callback-url', $payment) }}">
+                    @csrf
+                    @method('PUT')
+                    <div class="form-row">
+                        <label for="callback_url">Callback URL for this transaction</label>
+                        <input id="callback_url" type="url" name="callback_url" maxlength="255" class="mono"
+                               value="{{ old('callback_url', $payment->callback_url) }}"
+                               placeholder="{{ $payment->merchant->callback_url ?: 'https://merchant-site.com/payments/callback' }}">
+                        @error('callback_url')<div class="field-error">{{ $message }}</div>@enderror
+                        <div class="hint">
+                            @if ($payment->merchant->callback_url)
+                                Leave empty to use the merchant's default: <span class="mono">{{ $payment->merchant->callback_url }}</span>.
+                            @else
+                                The merchant has no default callback URL; leave empty to send no callback.
+                            @endif
+                            Later automatic retries also go to this URL.
+                        </div>
+                    </div>
+                    <div class="actions">
+                        <button type="submit" class="btn">Save</button>
+                        <button type="submit" name="resend" value="1" class="btn btn--primary">Save &amp; resend callback</button>
+                    </div>
+                </form>
+            </div>
+        @endif
         <div class="table-wrap">
             <table>
                 <thead><tr><th>#</th><th>Time</th><th>URL</th><th>Result</th><th>Response</th></tr></thead>

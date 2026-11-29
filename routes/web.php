@@ -58,6 +58,7 @@ Route::prefix('merchant')->name('merchant.')->group(function () {
         Route::get('payments/export', [PortalController::class, 'exportPayments'])->middleware('throttle:merchant-sensitive')->name('payments.export');
         Route::get('payments/{paymentId}', [PortalController::class, 'showPayment'])->name('payments.show');
         Route::post('payments/{paymentId}/callback', [PortalController::class, 'resendCallback'])->middleware('throttle:merchant-sensitive')->name('payments.callback');
+        Route::put('payments/{paymentId}/callback-url', [PortalController::class, 'updateCallbackUrl'])->middleware('throttle:merchant-sensitive')->name('payments.callback-url');
         Route::get('links', [MerchantPaymentLinkController::class, 'index'])->name('links');
         Route::post('links', [MerchantPaymentLinkController::class, 'store'])->middleware('throttle:merchant-sensitive')->name('links.store');
         Route::post('links/{id}/toggle', [MerchantPaymentLinkController::class, 'toggle'])->whereNumber('id')->name('links.toggle');
@@ -127,6 +128,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('transactions/{payment}/paid', [TransactionController::class, 'markPaid'])->middleware('perm:transactions.manage')->name('transactions.paid');
         Route::post('transactions/{payment}/failed', [TransactionController::class, 'markFailed'])->middleware('perm:transactions.manage')->name('transactions.failed');
         Route::post('transactions/{payment}/callback', [TransactionController::class, 'resendCallback'])->middleware('perm:callbacks.resend')->name('transactions.callback');
+        Route::put('transactions/{payment}/callback-url', [TransactionController::class, 'updateCallbackUrl'])->middleware('perm:callbacks.resend')->name('transactions.callback-url');
 
         Route::get('settings/{tab?}', [SettingsController::class, 'edit'])->middleware('perm:settings.manage')->name('settings.edit')->whereIn('tab', SettingsController::TABS);
         Route::put('settings/{tab}', [SettingsController::class, 'update'])->middleware('perm:settings.manage')->name('settings.update')->whereIn('tab', SettingsController::TABS);

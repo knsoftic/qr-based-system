@@ -8,6 +8,16 @@ namespace App\Support;
  */
 class UrlGuard
 {
+    /** Validation rule: the value must be a public http(s) URL. */
+    public static function rule(): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) {
+            if (! self::isAllowed((string) $value)) {
+                $fail('The callback URL must be a public http(s) address.');
+            }
+        };
+    }
+
     public static function isAllowed(string $url): bool
     {
         $parts = parse_url($url);

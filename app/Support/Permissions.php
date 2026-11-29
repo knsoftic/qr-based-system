@@ -32,7 +32,7 @@ class Permissions
         'Transactions' => [
             'transactions.view' => 'View transactions',
             'transactions.manage' => 'Mark paid / failed',
-            'callbacks.resend' => 'Resend callbacks',
+            'callbacks.resend' => 'Resend / edit callbacks',
         ],
         'Payouts' => [
             'payouts.view' => 'View payouts',

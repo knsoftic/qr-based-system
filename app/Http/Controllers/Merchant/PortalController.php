@@ -578,6 +578,37 @@ class PortalController extends Controller
             : 'Callback failed: '.($last?->error ?: 'HTTP '.$last?->response_code));
     }
 
+    /**
+     * The merchant changes where one payment's callback goes (empty = the
+     * account default), optionally resending it straight away.
+     */
+    public function updateCallbackUrl(Request $request, string $paymentId, CallbackDispatcher $dispatcher): RedirectResponse
+    {
+        $merchant = $this->merchant($request);
+        $payment = $merchant->payments()->where('payment_id', $paymentId)->firstOrFail();
+        $data = $request->validate([
+            'callback_url' => ['nullable', 'url:http,https', 'max:255', UrlGuard::rule()],
+        ], ['callback_url.url' => 'Enter a full http(s) address, like https://your-site.com/payments/callback.']);
+        $old = $payment->callback_url;
+        $new = $data['callback_url'] ?? null;
+
+        if ($old !== $new) {
+            $payment->forceFill(['callback_url' => $new])->save();
+            Audit::log('merchant.callback_url_changed', $payment, ['callback_url' => $old], ['callback_url' => $new], byAdmin: false);
+        }
+
+        if ($request->boolean('resend')) {
+            return $this->resendCallback($request, $paymentId, $dispatcher);
+        }
+
+        return redirect()->route('merchant.payments.show', $payment->payment_id)
+            ->with('success', match (true) {
+                $new !== null => 'Callback URL saved.',
+                (bool) $merchant->callback_url => 'Callback URL cleared; your account default is used.',
+                default => 'Callback URL cleared; your account has no default, so no callback is sent.',
+            });
+    }
+
     public function account(Request $request): View
     {
         return view('merchant.account', ['merchant' => $this->merchant($request)]);

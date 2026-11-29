@@ -11,6 +11,7 @@ use App\Models\PaymentAccount;
 use App\Payments\CallbackDispatcher;
 use App\Payments\PaymentService;
 use App\Support\Audit;
+use App\Support\UrlGuard;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,9 +21,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class TransactionController extends Controller
 {
-    public function __construct(private readonly PaymentService $payments)
-    {
-    }
+    public function __construct(private readonly PaymentService $payments) {}
 
     public function index(Request $request): View
     {
@@ -93,6 +92,34 @@ class TransactionController extends Controller
         return back()->with($last?->success ? 'success' : 'error', $last?->success
             ? "Callback delivered (HTTP {$last->response_code})."
             : 'Callback failed: '.($last?->error ?: 'HTTP '.$last?->response_code));
+    }
+
+    /**
+     * Change where this transaction's callback goes (empty = the merchant's
+     * default URL), optionally resending it straight away.
+     */
+    public function updateCallbackUrl(Request $request, Payment $payment, CallbackDispatcher $dispatcher): RedirectResponse
+    {
+        $data = $request->validate([
+            'callback_url' => ['nullable', 'url:http,https', 'max:255', UrlGuard::rule()],
+        ], ['callback_url.url' => 'Enter a full http(s) address, like https://your-site.com/payments/callback.']);
+        $old = $payment->callback_url;
+        $new = $data['callback_url'] ?? null;
+
+        if ($old !== $new) {
+            $payment->forceFill(['callback_url' => $new])->save();
+            Audit::log('payment.callback_url_changed', $payment, ['callback_url' => $old], ['callback_url' => $new]);
+        }
+
+        if ($request->boolean('resend')) {
+            return $this->resendCallback($payment, $dispatcher);
+        }
+
+        return back()->with('success', match (true) {
+            $new !== null => 'Callback URL saved.',
+            (bool) $payment->merchant?->callback_url => 'Callback URL cleared; the merchant default is used.',
+            default => 'Callback URL cleared; the merchant has no default, so no callback is sent.',
+        });
     }
 
     public function export(Request $request): StreamedResponse

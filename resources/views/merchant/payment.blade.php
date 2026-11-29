@@ -88,6 +88,38 @@
         </div>
     </div>
 
+    @php($defaultCallback = $payment->merchant->callback_url)
+    <div class="card" id="callback-url">
+        <div class="card-head"><h2>Callback URL</h2></div>
+        <div class="card-body">
+            <form method="POST" action="{{ route('merchant.payments.callback-url', $payment->payment_id) }}">
+                @csrf
+                @method('PUT')
+                <div class="form-row">
+                    <label for="callback_url">Where this payment's callback is sent</label>
+                    <input id="callback_url" type="url" name="callback_url" maxlength="255" class="mono"
+                           value="{{ old('callback_url', $payment->callback_url) }}"
+                           placeholder="{{ $defaultCallback ?: 'https://your-site.com/payments/callback' }}">
+                    @error('callback_url')<div class="field-error">{{ $message }}</div>@enderror
+                    <div class="hint">
+                        @if ($defaultCallback)
+                            Leave empty to use your account default: <span class="mono">{{ $defaultCallback }}</span>.
+                        @else
+                            Your account has no default callback URL; leave empty to get no callback.
+                        @endif
+                        Fix a wrong URL here, then resend.
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="submit" class="btn">Save</button>
+                    @unless ($payment->isPending())
+                        <button type="submit" name="resend" value="1" class="btn btn--primary"><x-icon name="send" :size="16" /> Save &amp; resend</button>
+                    @endunless
+                </div>
+            </form>
+        </div>
+    </div>
+
     <div class="card">
         <div class="card-head"><h2>Callbacks to your server</h2></div>
         <div class="table-wrap">
@@ -111,6 +143,8 @@
                     <tr><td colspan="5" class="empty">
                         @if ($payment->isPending())
                             The callback is sent when this payment completes.
+                        @elseif ($canResend)
+                            No callback sent yet. Use "Save &amp; resend" above to send it now.
                         @else
                             No callback sent (no callback URL set).
                         @endif
