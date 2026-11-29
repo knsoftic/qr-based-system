@@ -3,6 +3,7 @@
 @section('title', 'Transactions')
 
 @section('content')
+    @php($canManage = auth()->user()->hasPermission('transactions.manage'))
     <div class="page-head">
         <div>
             <h1>Transactions</h1>
@@ -85,6 +86,7 @@
                     <th>Payer number</th>
                     <th>Created</th>
                     <th>Paid</th>
+                    @if ($canManage)<th>Actions</th>@endif
                 </tr>
                 </thead>
                 <tbody>
@@ -109,9 +111,32 @@
                         <td class="mono nowrap">{{ $payment->payer_phone ?? $payment->claimed_phone ?? '—' }}</td>
                         <td class="nowrap">{{ $payment->created_at->format('d M, H:i:s') }}</td>
                         <td class="nowrap muted">{{ $payment->paid_at?->format('d M, H:i:s') ?? '—' }}</td>
+                        @if ($canManage)
+                            <td class="nowrap">
+                                <div class="actions" style="flex-wrap: nowrap">
+                                    @if ($payment->status->value !== 'paid')
+                                        <form method="POST" action="{{ route('admin.transactions.paid', $payment) }}" class="inline-form"
+                                              data-confirm="Approve {{ $payment->transaction_id }}: confirm that {{ $payment->currency }} {{ number_format($payment->amount, 2) }} was received?">
+                                            @csrf
+                                            <button type="submit" class="btn btn--sm btn--primary" title="Approve (mark paid)">Approve</button>
+                                        </form>
+                                    @endif
+                                    @if ($payment->status->value === 'paid')
+                                        {{-- Reversing a paid payment needs a reason: done on the detail page. --}}
+                                        <a href="{{ route('admin.transactions.show', $payment) }}#review" class="btn btn--sm btn--danger" title="Rejecting a paid payment needs a reason">Reject…</a>
+                                    @elseif ($payment->status->value !== 'failed')
+                                        <form method="POST" action="{{ route('admin.transactions.failed', $payment) }}" class="inline-form"
+                                              data-confirm="Reject {{ $payment->transaction_id }} ({{ $payment->currency }} {{ number_format($payment->amount, 2) }})?">
+                                            @csrf
+                                            <button type="submit" class="btn btn--sm btn--danger" title="Reject (mark failed)">Reject</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </td>
+                        @endif
                     </tr>
                 @empty
-                    <tr><td colspan="10" class="empty">No transactions match these filters.</td></tr>
+                    <tr><td colspan="{{ $canManage ? 11 : 10 }}" class="empty">No transactions match these filters.</td></tr>
                 @endforelse
                 </tbody>
             </table>

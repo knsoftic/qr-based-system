@@ -295,8 +295,8 @@ class AdminPanelTest extends TestCase
         $this->assertSame("admin:{$admin->id}", $payment->verified_by);
         $this->assertDatabaseHas('audit_logs', ['action' => 'payment.marked_paid', 'auditable_id' => $payment->id]);
 
-        // A paid payment cannot be failed afterwards.
-        $this->post(route('admin.transactions.failed', $payment))->assertSessionHas('error');
+        // A paid payment is only rejected (reversed) with a reason.
+        $this->post(route('admin.transactions.failed', $payment))->assertSessionHasErrors('reason');
         $this->assertSame(PaymentStatus::Paid, $payment->fresh()->status);
     }
 

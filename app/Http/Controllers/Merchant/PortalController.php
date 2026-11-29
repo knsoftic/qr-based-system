@@ -802,7 +802,7 @@ class PortalController extends Controller
             'status_changed' => match ($event->to_status) {
                 'paid' => 'Payment received',
                 'expired' => 'QR expired',
-                'failed' => 'Marked as failed',
+                'failed' => $event->from_status === 'paid' ? 'Payment reversed (money not received)' : 'Marked as failed',
                 'cancelled' => 'Cancelled',
                 default => 'Status changed',
             },

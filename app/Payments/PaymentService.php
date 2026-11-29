@@ -106,18 +106,41 @@ class PaymentService
      */
     public function transition(Payment $payment, PaymentStatus $to, string $actor, array $data = [], ?string $ip = null): bool
     {
-        $from = $payment->status;
-
-        if (! $from->canTransitionTo($to)) {
+        if (! $payment->status->canTransitionTo($to)) {
             return false;
         }
 
+        return $this->apply($payment, $to, $actor, $data, $ip);
+    }
+
+    /**
+     * Admin correction: approve or reject a payment whatever its current
+     * status (see PaymentStatus::adminCanSetTo). Rejecting a paid payment
+     * reverses it, so its net amount leaves the merchant's balance.
+     */
+    public function override(Payment $payment, PaymentStatus $to, string $actor, array $data = [], ?string $ip = null): bool
+    {
+        if (! $payment->status->adminCanSetTo($to)) {
+            return false;
+        }
+
+        return $this->apply($payment, $to, $actor, $data, $ip);
+    }
+
+    private function apply(Payment $payment, PaymentStatus $to, string $actor, array $data, ?string $ip): bool
+    {
+        $from = $payment->status;
         $updates = ['status' => $to->value, 'updated_at' => now()];
 
         if ($to === PaymentStatus::Paid) {
             $updates['paid_at'] = now();
             $updates['verified_by'] = $actor;
             $updates['verification_reference'] = $data['reference'] ?? null;
+        } elseif ($from === PaymentStatus::Paid) {
+            // Reversal: the history stays in the events log.
+            $updates['paid_at'] = null;
+            $updates['verified_by'] = null;
+            $updates['verification_reference'] = null;
         }
 
         $affected = Payment::query()

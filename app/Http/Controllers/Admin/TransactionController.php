@@ -54,28 +54,40 @@ class TransactionController extends Controller
 
         $from = $payment->status;
         $actor = 'admin:'.$request->user()->id;
+        $data += ['late' => $from === PaymentStatus::Expired, 'override' => $from->isFinal()];
 
-        if (! $this->payments->transition($payment, PaymentStatus::Paid, $actor, $data + ['late' => $from === PaymentStatus::Expired], $request->ip())) {
-            return back()->with('error', "A {$from->value} payment cannot be marked as paid.");
+        if (! $this->payments->override($payment, PaymentStatus::Paid, $actor, $data, $request->ip())) {
+            return back()->with('error', "A {$from->value} payment cannot be approved.");
         }
 
         Audit::log('payment.marked_paid', $payment, ['status' => $from->value], ['status' => 'paid'] + $data);
 
-        return back()->with('success', 'Payment verified and marked as paid. The merchant is being notified.');
+        return back()->with('success', $from === PaymentStatus::Failed
+            ? 'Rejected payment approved and marked as paid. PKR '.number_format($payment->net_amount, 2).' added to the merchant balance.'
+            : 'Payment approved and marked as paid. The merchant is being notified.');
     }
 
+    /**
+     * Reject a payment. Rejecting a paid payment reverses it (the money never
+     * arrived), so a reason is required and its net leaves the balance.
+     */
     public function markFailed(Request $request, Payment $payment): RedirectResponse
     {
-        $data = $request->validate(['note' => ['nullable', 'string', 'max:255']]);
         $from = $payment->status;
+        $data = $request->validate([
+            'reason' => [$from === PaymentStatus::Paid ? 'required' : 'nullable', 'string', 'max:255'],
+        ], ['reason.required' => 'Write why this paid payment is being rejected.']);
+        $data = array_filter(['note' => $data['reason'] ?? null, 'override' => $from->isFinal(), 'reversed' => $from === PaymentStatus::Paid]);
 
-        if (! $this->payments->transition($payment, PaymentStatus::Failed, 'admin:'.$request->user()->id, $data, $request->ip())) {
-            return back()->with('error', "A {$from->value} payment cannot be marked as failed.");
+        if (! $this->payments->override($payment, PaymentStatus::Failed, 'admin:'.$request->user()->id, $data, $request->ip())) {
+            return back()->with('error', "A {$from->value} payment cannot be rejected.");
         }
 
-        Audit::log('payment.marked_failed', $payment, ['status' => $from->value], ['status' => 'failed'] + $data);
+        Audit::log($from === PaymentStatus::Paid ? 'payment.reversed' : 'payment.marked_failed', $payment, ['status' => $from->value], ['status' => 'failed'] + $data);
 
-        return back()->with('success', 'Payment marked as failed.');
+        return back()->with('success', $from === PaymentStatus::Paid
+            ? 'Payment rejected and reversed. PKR '.number_format($payment->net_amount, 2).' removed from the merchant balance (available now PKR '.number_format($payment->merchant->availableBalance(), 2).').'
+            : 'Payment rejected (marked as failed).');
     }
 
     public function resendCallback(Payment $payment, CallbackDispatcher $dispatcher): RedirectResponse

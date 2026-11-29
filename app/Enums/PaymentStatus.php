@@ -21,6 +21,19 @@ enum PaymentStatus: string
     }
 
     /**
+     * Admin corrections: an admin may approve (Paid) or reject (Failed) a
+     * payment from any other status, including reversing a paid payment or
+     * approving a rejected one. Automatic flows never use this.
+     */
+    public function adminCanSetTo(self $to): bool
+    {
+        return match ($to) {
+            self::Paid, self::Failed => $this !== $to,
+            default => false,
+        };
+    }
+
+    /**
      * Allowed state machine. An expired payment may still become paid
      * (late bank confirmation); every other final state is terminal.
      */

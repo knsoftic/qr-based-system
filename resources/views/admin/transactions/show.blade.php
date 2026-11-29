@@ -4,6 +4,7 @@
 
 @section('content')
     @php($canEditCallback = auth()->user()->hasPermission('callbacks.resend'))
+    @php($canManage = auth()->user()->hasPermission('transactions.manage'))
     <div class="page-head">
         <div>
             <h1 class="mono">{{ $payment->transaction_id }}</h1>
@@ -81,32 +82,51 @@
         </div>
 
         <div>
-            @if (in_array($payment->status->value, ['pending', 'expired']))
-                <div class="card">
-                    <div class="card-head"><h2>Payment verification</h2></div>
+            @if ($canManage)
+                @php($status = $payment->status->value)
+                <div class="card" id="review">
+                    <div class="card-head"><h2>Approve / reject</h2></div>
                     <div class="card-body">
-                        @if ($payment->status->value === 'expired')
-                            <div class="alert alert--warning">This QR expired. Only mark it paid if the money was actually received (late payment).</div>
-                        @endif
-                        <form method="POST" action="{{ route('admin.transactions.paid', $payment) }}"
-                              data-confirm="Confirm that {{ $payment->currency }} {{ number_format($payment->amount, 2) }} was received?">
-                            @csrf
-                            <div class="form-row">
-                                <label for="reference">Bank / wallet reference</label>
-                                <input id="reference" type="text" name="reference" maxlength="100" placeholder="From the bank notification">
-                            </div>
-                            <div class="form-row">
-                                <label for="note">Note (optional)</label>
-                                <input id="note" type="text" name="note" maxlength="255">
-                            </div>
-                            <button type="submit" class="btn btn--primary">Mark as paid</button>
-                        </form>
-
-                        @if ($payment->isPending())
-                            <form method="POST" action="{{ route('admin.transactions.failed', $payment) }}" style="margin-top: .75rem"
-                                  onsubmit="return confirm('Mark this payment as failed?')">
+                        @if ($status !== 'paid')
+                            @if ($status === 'expired')
+                                <div class="alert alert--warning">This QR expired. Approve only if the money was actually received (late payment).</div>
+                            @elseif ($status === 'failed')
+                                <div class="alert alert--warning">This payment was rejected. Approve only if the money was actually received: PKR {{ number_format($payment->net_amount, 2) }} is added to the merchant's balance and a <span class="mono">payment.paid</span> callback is sent.</div>
+                            @endif
+                            <form method="POST" action="{{ route('admin.transactions.paid', $payment) }}"
+                                  data-confirm="Approve {{ $payment->transaction_id }}: confirm that {{ $payment->currency }} {{ number_format($payment->amount, 2) }} was received?">
                                 @csrf
-                                <button type="submit" class="btn btn--danger">Mark as failed</button>
+                                <div class="form-row">
+                                    <label for="reference">Bank / wallet reference</label>
+                                    <input id="reference" type="text" name="reference" maxlength="100" placeholder="From the bank notification">
+                                </div>
+                                <div class="form-row">
+                                    <label for="note">Note (optional)</label>
+                                    <input id="note" type="text" name="note" maxlength="255">
+                                </div>
+                                <button type="submit" class="btn btn--primary"><x-icon name="check" :size="16" /> Approve (mark paid)</button>
+                            </form>
+                        @endif
+
+                        @if ($status !== 'failed')
+                            @if ($status === 'paid')
+                                @php($available = $payment->merchant->availableBalance())
+                                <div class="alert alert--danger">
+                                    Reject a paid payment only if the money never arrived. PKR {{ number_format($payment->net_amount, 2) }} comes off
+                                    {{ $payment->merchant->name }}'s balance (available now PKR {{ number_format($available, 2) }}, after PKR {{ number_format($available - $payment->net_amount, 2) }}),
+                                    and the merchant gets a <span class="mono">payment.failed</span> callback.
+                                </div>
+                            @endif
+                            <form method="POST" action="{{ route('admin.transactions.failed', $payment) }}" @if ($status !== 'paid') style="margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border)" @endif
+                                  data-confirm="Reject {{ $payment->transaction_id }} ({{ $payment->currency }} {{ number_format($payment->amount, 2) }}){{ $status === 'paid' ? ' and take it off the merchant balance' : '' }}?">
+                                @csrf
+                                <div class="form-row">
+                                    <label for="reason">Reason {{ $status === 'paid' ? '(required)' : '(optional)' }}</label>
+                                    <input id="reason" type="text" name="reason" maxlength="255" value="{{ old('reason') }}" @required($status === 'paid')
+                                           placeholder="{{ $status === 'paid' ? 'e.g. No money in the account; SMS matched the wrong payment' : 'e.g. Customer did not pay' }}">
+                                    @error('reason')<div class="field-error">{{ $message }}</div>@enderror
+                                </div>
+                                <button type="submit" class="btn btn--danger">Reject (mark failed)</button>
                             </form>
                         @endif
                     </div>
