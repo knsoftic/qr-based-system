@@ -4,8 +4,11 @@ namespace App\Models;
 
 use App\Enums\DecodeStatus;
 use App\Enums\PaymentStatus;
+use App\Payments\Providers\ProviderRegistry;
+use App\Support\Channels;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
@@ -66,6 +69,12 @@ class PaymentAccount extends Model
      * Active, decoded, not in manual maintenance. Over-limit is checked per
      * amount by canAccept(), since it depends on the payment amount.
      */
+    /** The merchant this account is reserved for (null = shared pool). */
+    public function merchant(): BelongsTo
+    {
+        return $this->belongsTo(Merchant::class);
+    }
+
     public function scopeUsable(Builder $query): Builder
     {
         return $query->where('is_active', true)
@@ -108,7 +117,7 @@ class PaymentAccount extends Model
             return false;
         }
 
-        if ($this->channel && app(\App\Support\Channels::class)->inMaintenance($this->channel)) {
+        if ($this->channel && app(Channels::class)->inMaintenance($this->channel)) {
             return false;
         }
 
@@ -137,7 +146,7 @@ class PaymentAccount extends Model
         if ($this->maintenance) {
             return 'In maintenance (manual)';
         }
-        if ($this->channel && app(\App\Support\Channels::class)->inMaintenance($this->channel)) {
+        if ($this->channel && app(Channels::class)->inMaintenance($this->channel)) {
             return 'Channel "'.$this->channel.'" in maintenance';
         }
         if ($this->daily_limit !== null && $this->usedToday() >= (float) $this->daily_limit) {
@@ -157,7 +166,7 @@ class PaymentAccount extends Model
 
     public function providerName(): string
     {
-        if ($this->provider === \App\Payments\Providers\ProviderRegistry::AUTO) {
+        if ($this->provider === ProviderRegistry::AUTO) {
             return 'Auto-detect (not recognised)';
         }
 

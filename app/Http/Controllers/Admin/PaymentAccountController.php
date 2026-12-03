@@ -36,6 +36,7 @@ class PaymentAccountController extends Controller
 
         return view('admin.accounts.index', [
             'accounts' => PaymentAccount::query()
+                ->with('merchant:id,name')
                 ->withCount(['payments as paid_today' => $todayPaid])
                 ->withSum(['payments as volume_today' => $todayPaid], 'amount')
                 ->orderByDesc('is_active')

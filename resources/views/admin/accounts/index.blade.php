@@ -82,6 +82,9 @@
                     <tr>
                         <td>
                             <a href="{{ route('admin.accounts.show', $account) }}"><strong>{{ $account->name }}</strong></a>
+                            @if ($account->merchant)
+                                <span class="badge badge--info" title="Only this merchant's payments use this account">Reserved · {{ $account->merchant->name }}</span>
+                            @endif
                             @if ($account->payload_summary)
                                 <div class="muted" style="font-size: .8rem">{{ $account->payload_summary['label'] ?? $account->payload_summary['merchant_name'] ?? '' }}</div>
                             @endif

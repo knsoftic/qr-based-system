@@ -3,9 +3,11 @@
 namespace App\Payments;
 
 use App\Enums\PaymentStatus;
+use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\PaymentAccount;
 use App\Support\Settings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
 /**
@@ -20,15 +22,29 @@ class AccountRouter
         'priority' => 'Priority (lowest number first)',
     ];
 
-    public function __construct(private readonly Settings $settings)
+    public function __construct(private readonly Settings $settings) {}
+
+    /**
+     * The accounts a merchant's payments may use: its reserved (dedicated)
+     * accounts when it has any — and then only those, never the shared pool —
+     * otherwise the shared pool of accounts not reserved for any merchant.
+     *
+     * @return Builder<PaymentAccount>
+     */
+    public static function poolFor(?Merchant $merchant): Builder
     {
+        if ($merchant && $merchant->dedicatedAccounts()->exists()) {
+            return PaymentAccount::query()->where('merchant_id', $merchant->id);
+        }
+
+        return PaymentAccount::query()->whereNull('merchant_id');
     }
 
-    public function select(string $amount): ?PaymentAccount
+    public function select(string $amount, ?Merchant $merchant = null): ?PaymentAccount
     {
         // Active, decoded, not in maintenance, and within its daily + monthly
         // limits for this amount. Accounts over a limit are "in maintenance".
-        $accounts = PaymentAccount::query()->usable()->get()
+        $accounts = self::poolFor($merchant)->usable()->get()
             ->filter(fn (PaymentAccount $account) => $account->canAccept((float) $amount))
             ->values();
 

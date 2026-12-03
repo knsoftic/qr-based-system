@@ -78,9 +78,9 @@ class Channels
      *
      * @return Collection<int, array{name: string, total: int, active: int, usable: int, working: bool, maintenance: bool}>
      */
-    public function overview(): Collection
+    public function overview(?Collection $accounts = null): Collection
     {
-        return PaymentAccount::query()->get()
+        return ($accounts ?? PaymentAccount::query()->get())
             ->filter(fn (PaymentAccount $a) => filled($a->channel))
             ->groupBy(fn (PaymentAccount $a) => trim((string) $a->channel))
             ->map(function (Collection $group, string $name) {

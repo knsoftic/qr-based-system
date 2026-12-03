@@ -8,12 +8,14 @@ use App\Models\Payment;
 use App\Models\PaymentAccount;
 use App\Models\Payout;
 use App\Models\User;
+use App\Payments\AccountRouter;
 use App\Payments\Exceptions\GatewayException;
 use App\Payments\PaymentService;
 use App\Support\Channels;
 use App\Support\Settings;
 use App\Support\SettlementService;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
 /**
@@ -79,7 +81,7 @@ class CommandRouter
             'order', 'status' => $this->orderStatus($owner, $arg),
             'txns', 'transactions' => $this->txns($owner),
             'payouts' => $this->payouts($owner),
-            'channels' => $this->channelStatus(),
+            'channels' => $this->channelStatus($owner),
             'unlink' => $this->unlink($owner),
             default => $this->unknown(),
         };
@@ -280,7 +282,7 @@ class CommandRouter
     private function health(Model $owner): string
     {
         $payinOn = (bool) $this->settings->get('payin.enabled');
-        $channels = $this->channels->overview();
+        $channels = $this->channels->overview($this->payInAccounts($owner));
         $working = $channels->where('working', true)->count();
         $maintenance = $channels->count() - $working;
 
@@ -348,14 +350,28 @@ class CommandRouter
         return implode("\n", $lines);
     }
 
-    private function channelStatus(): string
+    /**
+     * The accounts that can take this owner's pay-ins: a merchant's own pool
+     * (its dedicated accounts, or the shared pool); every account for staff.
+     *
+     * @return Collection<int, PaymentAccount>
+     */
+    private function payInAccounts(Model $owner): Collection
+    {
+        return $owner instanceof Merchant
+            ? AccountRouter::poolFor($owner)->get()
+            : PaymentAccount::query()->get();
+    }
+
+    private function channelStatus(Model $owner): string
     {
         $tick = fn (bool $ok): string => $ok ? '✅ ' : '❌ ';
 
         // Pay-In: the channels named on payment accounts (easypaisa, JazzCash,
         // bank card ...). Working = at least one account can still take a payment.
         $lines = ['📡 <b>Channels</b>', '', '<b>Pay-In</b>'];
-        $payin = $this->channels->overview();
+        $accounts = $this->payInAccounts($owner);
+        $payin = $this->channels->overview($accounts);
         if ($payin->isNotEmpty()) {
             foreach ($payin as $c) {
                 $lines[] = $tick($c['working']).e($c['name']);
@@ -365,10 +381,8 @@ class CommandRouter
             // health as a traffic light (name a Channel on each account for
             // per-method rows). 🟢 more than half the accounts ready, 🟡 exactly
             // half, 🔴 fewer than half / none.
-            $total = PaymentAccount::query()->count();
-            $ready = PaymentAccount::query()->get()
-                ->reject(fn (PaymentAccount $a) => $a->inMaintenance())
-                ->count();
+            $total = $accounts->count();
+            $ready = $accounts->reject(fn (PaymentAccount $a) => $a->inMaintenance())->count();
 
             $dot = $total === 0 ? '🔴' : ($ready * 2 > $total ? '🟢' : ($ready * 2 === $total ? '🟡' : '🔴'));
             $lines[] = $dot.' Deposits';

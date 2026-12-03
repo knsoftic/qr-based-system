@@ -27,6 +27,11 @@
                 @else
                     <span class="badge badge--active">Live</span>
                 @endif
+                @if ($account->merchant)
+                    · <span class="badge badge--info">Reserved for <a href="{{ route('admin.merchants.edit', $account->merchant) }}#payment-accounts">{{ $account->merchant->name }}</a></span>
+                @else
+                    · <span class="muted">Shared pool</span>
+                @endif
             </p>
         </div>
         <div class="actions">

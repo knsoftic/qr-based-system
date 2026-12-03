@@ -13,7 +13,7 @@
             </div>
             <button type="submit" class="btn btn--primary">Create test payment</button>
         </form>
-        <p class="hint">This is a real payment request: the QR points to one of the active payment accounts, picked at random. Paying it moves real money.</p>
+        <p class="hint">This is a real payment request: the QR points to one of the payment accounts that take this merchant's payments. Paying it moves real money.</p>
 
         @if ($test)
             @php($error = $test['response']['error'] ?? null)

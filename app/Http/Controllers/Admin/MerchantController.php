@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Merchant;
+use App\Models\PaymentAccount;
 use App\Models\TelegramChat;
 use App\Payments\PayInTester;
 use App\Payments\PaymentService;
@@ -16,6 +17,7 @@ use App\Telegram\TelegramConfig;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Password;
@@ -51,6 +53,7 @@ class MerchantController extends Controller
         $secret = $merchant->issueCredentials();
         $portalPassword = $this->applyPortalPassword($merchant, $data['password'], $merchant->portal_enabled);
         $merchant->save();
+        $this->syncDedicatedAccounts($request, $merchant);
 
         Audit::log('merchant.created', $merchant, [], $merchant->only(['name', 'email', 'website', 'is_active', 'username', 'portal_enabled']));
 
@@ -68,7 +71,7 @@ class MerchantController extends Controller
         $payments->expireLapsed();
 
         return view('admin.merchants.show', [
-            'merchant' => $merchant,
+            'merchant' => $merchant->load('dedicatedAccounts'),
             'payments' => $merchant->payments()->latest('id')->limit(15)->get(),
             'test' => $tester->present($merchant, session('payin_test')),
         ]);
@@ -92,6 +95,7 @@ class MerchantController extends Controller
         }
 
         $merchant->save();
+        $this->syncDedicatedAccounts($request, $merchant);
 
         Audit::log('merchant.updated', $merchant, ...Audit::changes($merchant));
 
@@ -110,7 +114,34 @@ class MerchantController extends Controller
         return [
             'telegramChats' => TelegramChat::query()->orderByDesc('last_seen_at')->get(),
             'telegramConfigured' => app(TelegramConfig::class)->configured(),
+            'paymentAccounts' => PaymentAccount::query()->with('merchant:id,name')->orderBy('name')->get(),
         ];
+    }
+
+    /**
+     * Reserve the ticked payment accounts for this merchant (its payments then
+     * use only these) and release the ones it no longer has. Nothing ticked =
+     * the shared pool. Only runs when the form carried the accounts section.
+     */
+    private function syncDedicatedAccounts(Request $request, Merchant $merchant): void
+    {
+        if (! $request->has('dedicated_accounts_sent')) {
+            return;
+        }
+
+        $ids = collect($request->input('dedicated_accounts', []))->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $before = $merchant->dedicatedAccounts()->orderBy('id')->pluck('id')->all();
+
+        DB::transaction(function () use ($merchant, $ids) {
+            PaymentAccount::query()->where('merchant_id', $merchant->id)->whereNotIn('id', $ids)->update(['merchant_id' => null]);
+            // Never take an account that another merchant already has.
+            PaymentAccount::query()->whereIn('id', $ids)->whereNull('merchant_id')->update(['merchant_id' => $merchant->id]);
+        });
+
+        $after = $merchant->dedicatedAccounts()->orderBy('id')->pluck('id')->all();
+        if ($before !== $after) {
+            Audit::log('merchant.accounts_reserved', $merchant, ['payment_accounts' => $before], ['payment_accounts' => $after]);
+        }
     }
 
     /**
@@ -204,11 +235,22 @@ class MerchantController extends Controller
             'portal_password' => ['nullable', Password::min(10)->letters()->numbers()],
             'telegram_chat' => ['nullable', 'string', 'max:64'],
             'telegram_chat_manual' => ['nullable', 'string', 'max:120'],
+            'dedicated_accounts' => ['nullable', 'array', function (string $attribute, mixed $value, Closure $fail) use ($merchant) {
+                $taken = PaymentAccount::query()
+                    ->whereIn('id', array_map('intval', (array) $value))
+                    ->whereNotNull('merchant_id')
+                    ->where('merchant_id', '!=', $merchant?->id ?? 0)
+                    ->exists();
+                if ($taken) {
+                    $fail('One of the ticked payment accounts is already reserved for another merchant.');
+                }
+            }],
+            'dedicated_accounts.*' => ['integer', Rule::exists('payment_accounts', 'id')->whereNull('deleted_at')],
         ], [
             'username.required_if' => 'A portal username is required when the portal login is enabled.',
         ]);
 
-        $attributes = collect($data)->except(['username', 'portal_password', 'payin_ip_allowlist', 'payout_ip_allowlist', 'telegram_chat', 'telegram_chat_manual'])->all() + [
+        $attributes = collect($data)->except(['username', 'portal_password', 'payin_ip_allowlist', 'payout_ip_allowlist', 'telegram_chat', 'telegram_chat_manual', 'dedicated_accounts'])->all() + [
             'username' => isset($data['username']) ? Str::lower($data['username']) : null,
             'payin_ip_allowlist' => IpAllowlist::normalise($data['payin_ip_allowlist'] ?? null),
             'payout_ip_allowlist' => IpAllowlist::normalise($data['payout_ip_allowlist'] ?? null),

@@ -50,7 +50,7 @@ class PaymentService
 
         try {
             $payment = DB::transaction(function () use ($merchant, $data, $amount, $idempotencyKey, $requestHash, $ip) {
-                $account = $this->router->select($amount) ?? throw GatewayException::noAccountAvailable();
+                $account = $this->router->select($amount, $merchant) ?? throw GatewayException::noAccountAvailable();
                 $transactionId = $this->newTransactionId();
                 $fees = $this->fees->payIn($merchant, $amount);
                 $expiresAt = now()->addSeconds((int) $this->settings->get('payin.expiry_seconds'));

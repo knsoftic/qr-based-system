@@ -55,6 +55,44 @@
     <label class="checkbox"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $merchant->is_active))> Active (API key accepted)</label>
 </div>
 
+<fieldset class="fieldset" id="payment-accounts">
+    <legend>Payment accounts</legend>
+    <p class="hint mt-0">
+        Nothing ticked = the <strong>shared pool</strong>: payments go to any account that is not reserved, picked by the routing strategy
+        in <a href="{{ route('admin.settings.edit', 'payin') }}">Settings &rarr; Pay-In</a>. Tick one or more accounts to <strong>reserve</strong> them:
+        this merchant's payments then go <strong>only</strong> to these accounts, and no other merchant's payments use them.
+        If all of them are off, in maintenance or over their limit, this merchant's payments are refused (no fallback to the shared pool).
+    </p>
+    <input type="hidden" name="dedicated_accounts_sent" value="1">
+    @php
+        $ticked = old('dedicated_accounts_sent')
+            ? old('dedicated_accounts', [])
+            : ($merchant->exists ? $merchant->dedicatedAccounts()->pluck('id')->all() : []);
+        $ticked = array_map('intval', (array) $ticked);
+    @endphp
+    @forelse (($paymentAccounts ?? []) as $account)
+        @php
+            $reservedForOther = $account->merchant_id && $account->merchant_id !== $merchant->id;
+        @endphp
+        <label class="checkbox" style="margin-bottom: .45rem{{ $reservedForOther ? '; opacity: .6' : '' }}">
+            <input type="checkbox" name="dedicated_accounts[]" value="{{ $account->id }}" @checked(in_array($account->id, $ticked, true)) @disabled($reservedForOther)>
+            <span>
+                <strong>{{ $account->name }}</strong>
+                <span class="muted">{{ $account->channel ? '· '.$account->channel : '' }} · {{ $account->providerName() }}</span>
+                @if ($reason = $account->maintenanceReason())
+                    <span class="badge badge--warning">{{ $reason }}</span>
+                @endif
+                @if ($reservedForOther)
+                    <span class="badge badge--inactive">Reserved for {{ $account->merchant?->name ?? 'another merchant' }}</span>
+                @endif
+            </span>
+        </label>
+    @empty
+        <p class="muted mb-0">No payment accounts yet. <a href="{{ route('admin.accounts.index') }}">Add one</a> first.</p>
+    @endforelse
+    @error('dedicated_accounts')<div class="field-error">{{ $message }}</div>@enderror
+</fieldset>
+
 <fieldset class="fieldset">
     <legend>Merchant portal login</legend>
     <p class="hint mt-0">The merchant signs in at <span class="mono">{{ route('merchant.login') }}</span> to see its Merchant ID and API credentials, check its integration and run a test Pay-In.</p>

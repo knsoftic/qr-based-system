@@ -104,6 +104,15 @@
                             Global fee settings
                         @endif
                     </dd>
+                    <dt>Payment accounts</dt>
+                    <dd>
+                        @forelse ($merchant->dedicatedAccounts as $account)
+                            <a href="{{ route('admin.accounts.show', $account) }}">{{ $account->name }}</a>@if ($reason = $account->maintenanceReason()) <span class="badge badge--warning">{{ $reason }}</span>@endif{{ $loop->last ? '' : ',' }}
+                            @if ($loop->last)<div class="hint">Reserved: this merchant's payments use only these accounts.</div>@endif
+                        @empty
+                            Shared pool <span class="muted">(any account not reserved for a merchant)</span>
+                        @endforelse
+                    </dd>
                     <dt>Created</dt><dd>{{ $merchant->created_at->format('d M Y') }}</dd>
                 </dl>
             </div>

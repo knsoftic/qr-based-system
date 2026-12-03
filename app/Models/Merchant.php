@@ -145,6 +145,15 @@ class Merchant extends Authenticatable
     }
 
     /** What the merchant can still withdraw. */
+    /**
+     * Payment accounts reserved for this merchant. When it has any, its
+     * payments go only to these; otherwise it uses the shared pool.
+     */
+    public function dedicatedAccounts(): HasMany
+    {
+        return $this->hasMany(PaymentAccount::class);
+    }
+
     public function availableBalance(): float
     {
         return round($this->earnedNet() - $this->frozenBalance() - $this->paidOut(), 2);
