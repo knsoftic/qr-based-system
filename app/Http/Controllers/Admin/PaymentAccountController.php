@@ -6,6 +6,7 @@ use App\Enums\DecodeStatus;
 use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Models\PaymentAccount;
+use App\Models\SmsDevice;
 use App\Payments\AccountQrProcessor;
 use App\Payments\Emv\Tlv;
 use App\Payments\Exceptions\UnsupportedPayloadException;
@@ -14,6 +15,7 @@ use App\Payments\Providers\ProviderRegistry;
 use App\Payments\Raast\Iban;
 use App\Support\Audit;
 use App\Support\Channels;
+use App\Support\LocalTime;
 use App\Telegram\TelegramNotifier;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -32,7 +34,7 @@ class PaymentAccountController extends Controller
     {
         $todayPaid = fn ($query) => $query
             ->where('status', PaymentStatus::Paid->value)
-            ->where('created_at', '>=', now()->startOfDay());
+            ->where('created_at', '>=', LocalTime::startOfDay());
 
         return view('admin.accounts.index', [
             'accounts' => PaymentAccount::query()
@@ -236,7 +238,11 @@ class PaymentAccountController extends Controller
 
     public function edit(PaymentAccount $account, Channels $channels): View
     {
-        return view('admin.accounts.edit', ['account' => $account, 'channels' => $channels->names()]);
+        return view('admin.accounts.edit', [
+            'account' => $account,
+            'channels' => $channels->names(),
+            'devices' => SmsDevice::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+        ]);
     }
 
     public function update(Request $request, PaymentAccount $account): RedirectResponse
@@ -247,12 +253,14 @@ class PaymentAccountController extends Controller
             'priority' => ['required', 'integer', 'min:1', 'max:1000'],
             'daily_limit' => ['nullable', 'numeric', 'min:0'],
             'monthly_limit' => ['nullable', 'numeric', 'min:0'],
+            'sms_device_id' => ['nullable', 'integer', 'exists:sms_devices,id'],
         ]);
         $account->fill([
             ...$data,
             'channel' => filled($data['channel'] ?? null) ? trim($data['channel']) : null,
             'daily_limit' => $data['daily_limit'] ?? null,
             'monthly_limit' => $data['monthly_limit'] ?? null,
+            'sms_device_id' => $data['sms_device_id'] ?? null,
         ])->save();
 
         Audit::log('account.updated', $account, ...Audit::changes($account));

@@ -49,12 +49,22 @@ class AuthenticateMerchant
             throw $this->fail('Invalid signature.', 'invalid_signature');
         }
 
-        // An exact retry of a POST carrying an Idempotency-Key is harmless (it
-        // returns the original payment), so HTTP clients may safely resend it.
-        $idempotentRetry = $request->isMethod('POST') && $request->hasHeader('Idempotency-Key');
+        // An exact retry of a POST carrying an Idempotency-Key is harmless (the
+        // payments and payouts endpoints return the original), so HTTP clients
+        // may resend it - but only with the SAME key the signature was first
+        // seen with. Adding a fresh key to a captured request is still a replay.
+        $key = (string) $request->header('Idempotency-Key');
+        $seen = 'api-signature:'.$signature;
 
-        if (! Cache::add('api-signature:'.$signature, true, $tolerance * 2) && ! $idempotentRetry) {
-            throw $this->fail('This request was already processed (replayed signature).', 'replayed_request');
+        if (! Cache::add($seen, $key, $tolerance * 2)) {
+            $retry = $request->isMethod('POST')
+                && $request->is('api/v1/payments', 'api/v1/payouts')
+                && $key !== ''
+                && hash_equals((string) Cache::get($seen), $key);
+
+            if (! $retry) {
+                throw $this->fail('This request was already processed (replayed signature).', 'replayed_request');
+            }
         }
 
         $request->attributes->set('merchant', $merchant);

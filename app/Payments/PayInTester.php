@@ -3,6 +3,7 @@
 namespace App\Payments;
 
 use App\Http\Middleware\AuthenticateMerchant;
+use App\Http\Middleware\EnforceIpAllowlist;
 use App\Models\Merchant;
 use App\Payments\Qr\QrRenderer;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
@@ -23,8 +24,7 @@ class PayInTester
     public function __construct(
         private readonly QrRenderer $renderer,
         private readonly PaymentService $payments,
-    ) {
-    }
+    ) {}
 
     public function run(Merchant $merchant, string $amount, string $source): array
     {
@@ -51,6 +51,9 @@ class PayInTester
             'Idempotency-Key' => 'test-'.Str::lower(Str::random(24)),
         ];
         $request->headers->add($headers);
+        // Server-side test from the admin / merchant portal: not subject to the
+        // merchant's API IP allowlist (that list is for its own servers).
+        $request->attributes->set(EnforceIpAllowlist::INTERNAL_TEST, true);
 
         try {
             $response = app(HttpKernel::class)->handle($request);

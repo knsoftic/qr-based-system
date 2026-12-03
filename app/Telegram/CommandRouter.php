@@ -12,6 +12,7 @@ use App\Payments\AccountRouter;
 use App\Payments\Exceptions\GatewayException;
 use App\Payments\PaymentService;
 use App\Support\Channels;
+use App\Support\LocalTime;
 use App\Support\Settings;
 use App\Support\SettlementService;
 use Illuminate\Database\Eloquent\Model;
@@ -264,7 +265,7 @@ class CommandRouter
         }
 
         if ($owner instanceof User) {
-            $s = $this->settlement->statement($owner, now()->startOfMonth(), now()->endOfMonth());
+            $s = $this->settlement->statement($owner, LocalTime::startOfMonth(), LocalTime::endOfMonth());
 
             return '💰 <b>This month</b> — '.e($owner->telegramName()).' ('.e($owner->roleLabel()).")\n\n"
                 .'Merchants: '.$s['merchant_count']."\n"

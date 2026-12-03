@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\LocalTime;
 use App\Support\SettlementService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -20,11 +21,12 @@ class SettlementController extends Controller
     {
         $request->validate(['month' => ['nullable', 'date_format:Y-m']]);
 
+        // The month runs on Pakistan time; queries use the app timezone (UTC).
         $month = $request->filled('month')
-            ? Carbon::createFromFormat('Y-m', $request->input('month'))->startOfMonth()
-            : now()->startOfMonth();
-        $start = $month->copy()->startOfMonth();
-        $end = $month->copy()->endOfMonth();
+            ? Carbon::createFromFormat('Y-m', $request->input('month'), LocalTime::TZ)->startOfMonth()
+            : LocalTime::now()->startOfMonth();
+        $start = $month->copy()->startOfMonth()->setTimezone(config('app.timezone'));
+        $end = $month->copy()->endOfMonth()->setTimezone(config('app.timezone'));
 
         $user = $request->user();
         $isAdmin = $user->hasPermission('staff.manage');

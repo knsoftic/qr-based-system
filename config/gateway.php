@@ -1,5 +1,8 @@
 <?php
 
+use App\Payments\Providers\EmvcoMpmProvider;
+use App\Payments\Providers\RaastP2pProvider;
+
 return [
 
     /*
@@ -68,9 +71,10 @@ return [
     | Deployment
     |--------------------------------------------------------------------------
     |
-    | trusted_proxies: set to "*" (or a comma separated IP list) only when the
-    | site sits behind Cloudflare / a load balancer, so client IPs and HTTPS
-    | are detected correctly.
+    | trusted_proxies: only when the site sits behind a proxy, so client IPs
+    | and HTTPS are detected correctly. Behind Cloudflare use "cloudflare"
+    | (its published IP ranges); otherwise a comma separated IP / CIDR list.
+    | "*" trusts anyone: a direct request could then fake its client IP.
     |
     | admin: first admin created by `php artisan db:seed`. Prefer
     | `php artisan gateway:create-admin` in production and keep
@@ -107,7 +111,7 @@ return [
 
         'raast_p2p' => [
             'name' => 'Raast P2P QR (IBAN: easypaisa, JazzCash, banks)',
-            'adapter' => App\Payments\Providers\RaastP2pProvider::class,
+            'adapter' => RaastP2pProvider::class,
             'rules' => [
                 // Tag 07 expiry is written in this time zone.
                 'timezone' => 'Asia/Karachi',
@@ -119,7 +123,7 @@ return [
 
         'raast' => [
             'name' => 'Raast P2M (EMVCo based, Pakistan)',
-            'adapter' => App\Payments\Providers\EmvcoMpmProvider::class,
+            'adapter' => EmvcoMpmProvider::class,
             'rules' => [
                 'country_code' => 'PK',
                 'currency_numeric' => '586',
@@ -128,7 +132,7 @@ return [
 
         'emvco' => [
             'name' => 'EMVCo Merchant QR (generic)',
-            'adapter' => App\Payments\Providers\EmvcoMpmProvider::class,
+            'adapter' => EmvcoMpmProvider::class,
             'rules' => [],
         ],
 

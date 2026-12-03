@@ -48,6 +48,7 @@ class Settings
             // Auto-verify a payment from a forwarded SMS (see App\Payments\SmsMatcher).
             'verification.sms_auto_verify' => true,
             'verification.sms_threshold' => 80,
+            'verification.sms_senders' => '',
 
             // ---- Checkout page branding & content (App\Support\CheckoutTheme) ----
             'checkout.language' => 'ur',               // ur (RTL) | en

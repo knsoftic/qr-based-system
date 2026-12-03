@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Payments\Providers\ProviderRegistry;
+use App\Support\CloudflareIps;
 use App\Support\Settings;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Middleware\TrustProxies;
@@ -32,7 +33,7 @@ class AppServiceProvider extends ServiceProvider
 
         // Behind Cloudflare / a load balancer: trust its forwarded IP and scheme.
         if ($proxies = config('gateway.trusted_proxies')) {
-            TrustProxies::at($proxies === '*' ? '*' : array_map('trim', explode(',', $proxies)));
+            TrustProxies::at(CloudflareIps::expand((string) $proxies));
         }
 
         // Generated links (checkout_url, callbacks, redirects) always use https in production.
@@ -57,7 +58,12 @@ class AppServiceProvider extends ServiceProvider
             Limit::perMinute(600)->by('sms-ip:'.$request->ip()),
         ]);
 
-        RateLimiter::for('checkout', fn (Request $request) => Limit::perMinute(90)->by('checkout:'.$request->ip()));
+        // Per payment page and IP (many customers share one mobile-network IP),
+        // with a generous overall cap per IP.
+        RateLimiter::for('checkout', fn (Request $request) => [
+            Limit::perMinute(90)->by('checkout:'.$request->ip().'|'.($request->route('key') ?? $request->route('code') ?? '')),
+            Limit::perMinute(1200)->by('checkout-ip:'.$request->ip()),
+        ]);
 
         // Each "Pay" on a payment link creates a real payment request.
         RateLimiter::for('paylink', fn (Request $request) => Limit::perMinute(10)->by('paylink:'.$request->ip()));

@@ -18,8 +18,18 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class EnforceIpAllowlist
 {
+    /**
+     * Request attribute set only by the server-side Test Pay-In (PayInTester).
+     * Attributes cannot be set from outside, so a real API call never has it.
+     */
+    public const INTERNAL_TEST = 'internal_payin_test';
+
     public function handle(Request $request, Closure $next, string $scope = 'any'): Response
     {
+        if ($request->attributes->get(self::INTERNAL_TEST) === true) {
+            return $next($request);
+        }
+
         /** @var Merchant|null $merchant */
         $merchant = $request->attributes->get('merchant');
         $ip = $request->ip();

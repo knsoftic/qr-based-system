@@ -17,9 +17,7 @@ use Illuminate\Validation\Rule;
  */
 class PayoutController extends Controller
 {
-    public function __construct(private readonly PayoutService $payouts)
-    {
-    }
+    public function __construct(private readonly PayoutService $payouts) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -36,9 +34,20 @@ class PayoutController extends Controller
         ]);
 
         $data['account_number'] = $this->normalise($data['account_number']);
-        $payout = $this->payouts->request($merchant, $data);
 
-        return response()->json(['data' => $payout->toApiArray()], 201);
+        // Optional Idempotency-Key: a retry with the same key and body returns
+        // the first withdrawal (200) instead of creating a second one.
+        $key = $request->header('Idempotency-Key');
+        if ($key === null) {
+            return response()->json(['data' => $this->payouts->request($merchant, $data)->toApiArray()], 201);
+        }
+        if (! preg_match('/^[A-Za-z0-9_\-:.]{1,128}$/', (string) $key)) {
+            throw new GatewayException('Idempotency-Key may be up to 128 characters: letters, digits, _ - : .', 'idempotency_key_invalid', 400);
+        }
+
+        [$payout, $replayed] = $this->payouts->requestIdempotent($merchant, $data, (string) $key);
+
+        return response()->json(['data' => $payout->toApiArray()], $replayed ? 200 : 201);
     }
 
     public function index(Request $request): JsonResponse

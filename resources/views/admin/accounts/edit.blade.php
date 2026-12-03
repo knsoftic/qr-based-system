@@ -43,7 +43,17 @@
                         <input id="monthly_limit" type="number" name="monthly_limit" value="{{ old('monthly_limit', $account->monthly_limit) }}" min="0" step="0.01" placeholder="No limit">
                     </div>
                 </div>
-                <div class="hint mb-0" style="margin-top: -.5rem; margin-bottom: 1rem">Leave empty for no limit. Received (paid) amounts count toward the limit; the monthly counter resets on the 1st.</div>
+                <div class="hint mb-0" style="margin-top: -.5rem; margin-bottom: 1rem">Leave empty for no limit. Received amounts and open (unpaid, unexpired) payments count toward the limit. Counters reset at midnight Pakistan time; the monthly one on the 1st.</div>
+                <div class="form-row">
+                    <label for="sms_device_id">SMS forwarder phone</label>
+                    <select id="sms_device_id" name="sms_device_id">
+                        <option value="">&mdash; Not linked &mdash;</option>
+                        @foreach ($devices as $device)
+                            <option value="{{ $device->id }}" @selected((string) old('sms_device_id', $account->sms_device_id) === (string) $device->id)>{{ $device->name }}{{ $device->is_active ? '' : ' (disabled)' }}</option>
+                        @endforeach
+                    </select>
+                    <div class="hint">The phone whose SIM receives this account's payment SMS. Once linked, only SMS from that phone can verify this account's payments, so money arriving in another account can never mark these orders paid.</div>
+                </div>
                 <button type="submit" class="btn btn--primary">Save</button>
                 <a href="{{ route('admin.accounts.show', $account) }}" class="btn">Cancel</a>
             </form>

@@ -76,7 +76,9 @@
                         <td style="min-width: 300px; white-space: pre-line">{{ $sms->body }}</td>
                         <td class="num">{{ $sms->amount !== null ? number_format($sms->amount, 2) : '—' }}</td>
                         <td class="nowrap">
-                            @if ($sms->auto_verified && $sms->matchedPayment)
+                            @if ($sms->duplicate_of_id)
+                                <span class="badge badge--inactive" title="The same SMS arrived again; it cannot verify another payment">Duplicate of #{{ $sms->duplicate_of_id }}</span>
+                            @elseif ($sms->auto_verified && $sms->matchedPayment)
                                 <span class="badge badge--success">Auto-verified {{ $sms->match_score }}%</span>
                                 <div><a href="{{ route('admin.transactions.show', $sms->matchedPayment) }}" class="mono">{{ $sms->matchedPayment->transaction_id }}</a></div>
                             @elseif ($sms->matchedPayment)

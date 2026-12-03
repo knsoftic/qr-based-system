@@ -31,13 +31,20 @@ Artisan::command('payments:retry-callbacks', function (CallbackDispatcher $dispa
         ->where('updated_at', '>=', now()->subDay())
         ->orderBy('id')
         ->each(function (Payment $payment) use ($dispatcher, $maxAttempts, &$sent) {
-            if (! $dispatcher->callbackUrl($payment) || $payment->callback_deliveries_count >= $maxAttempts) {
+            // Attempts count from the latest status change: a payment an admin
+            // approved or reversed gets a full set of retries for its new status.
+            $since = $payment->events()->where('event', 'status_changed')->latest('id')->value('created_at');
+            $attempts = $since
+                ? $payment->callbackDeliveries()->where('created_at', '>=', $since)->count()
+                : $payment->callback_deliveries_count;
+
+            if (! $dispatcher->callbackUrl($payment) || $attempts >= $maxAttempts) {
                 return;
             }
 
             // Exponential backoff: 2, 4, 8, 16 ... minutes after the last attempt.
             $last = $payment->callbackDeliveries()->latest('id')->first();
-            if ($last && $last->created_at->gt(now()->subMinutes(2 ** $payment->callback_deliveries_count))) {
+            if ($attempts > 0 && $last && $last->created_at->gt(now()->subMinutes(2 ** $attempts))) {
                 return;
             }
 

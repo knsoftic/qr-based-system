@@ -29,6 +29,12 @@ class SmsDevice extends Model
         ];
     }
 
+    /** Payment accounts whose SMS this phone receives (it verifies only these). */
+    public function accounts(): HasMany
+    {
+        return $this->hasMany(PaymentAccount::class);
+    }
+
     public function messages(): HasMany
     {
         return $this->hasMany(SmsMessage::class);

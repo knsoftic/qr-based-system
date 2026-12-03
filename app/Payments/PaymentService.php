@@ -130,7 +130,9 @@ class PaymentService
     private function apply(Payment $payment, PaymentStatus $to, string $actor, array $data, ?string $ip): bool
     {
         $from = $payment->status;
-        $updates = ['status' => $to->value, 'updated_at' => now()];
+        // A new status means a new callback is due: clear the "delivered" mark
+        // so the retry job keeps trying until the merchant accepts this one.
+        $updates = ['status' => $to->value, 'updated_at' => now(), 'callback_sent_at' => null];
 
         if ($to === PaymentStatus::Paid) {
             $updates['paid_at'] = now();

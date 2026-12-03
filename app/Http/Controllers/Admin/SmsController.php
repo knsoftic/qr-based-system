@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\PaymentAccount;
 use App\Models\SmsDevice;
 use App\Models\SmsMessage;
 use App\Support\Audit;
@@ -47,7 +48,14 @@ class SmsController extends Controller
     public function devices(Settings $settings): View
     {
         return view('admin.sms.devices', [
-            'devices' => SmsDevice::query()->withCount('messages')->orderBy('name')->get(),
+            'devices' => SmsDevice::query()->withCount('messages')->with('accounts:id,name,sms_device_id')->orderBy('name')->get(),
+            'unlinkedAccounts' => PaymentAccount::query()->whereNull('sms_device_id')->orderBy('name')->pluck('name'),
+            'recentSenders' => SmsMessage::query()
+                ->where('direction', 'credit')
+                ->where('received_at', '>=', now()->subDays(30))
+                ->distinct()
+                ->orderBy('sender')
+                ->pluck('sender'),
             'apkAvailable' => is_file(resource_path(self::APK_PATH)),
             'settings' => $settings->all(),
         ]);
@@ -60,16 +68,20 @@ class SmsController extends Controller
     {
         $data = $request->validate([
             'sms_threshold' => ['required', 'integer', 'min:50', 'max:100'],
+            'sms_senders' => ['nullable', 'string', 'max:2000'],
         ]);
+        $senders = implode("\n", SmsMessage::trustedSenders((string) ($data['sms_senders'] ?? '')));
 
         $settings->set([
             'verification.sms_auto_verify' => $request->boolean('sms_auto_verify'),
             'verification.sms_threshold' => $data['sms_threshold'],
+            'verification.sms_senders' => $senders,
         ]);
 
         Audit::log('settings.sms_auto_verify', null, [], [
             'enabled' => $request->boolean('sms_auto_verify'),
             'threshold' => $data['sms_threshold'],
+            'senders' => $senders,
         ]);
 
         return redirect()->route('admin.sms.devices')->with('success', 'SMS auto-verification settings saved.');

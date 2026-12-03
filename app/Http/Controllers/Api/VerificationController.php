@@ -21,8 +21,7 @@ class VerificationController extends Controller
     public function __construct(
         private readonly PaymentService $payments,
         private readonly Settings $settings,
-    ) {
-    }
+    ) {}
 
     public function store(Request $request): JsonResponse
     {
@@ -42,6 +41,10 @@ class VerificationController extends Controller
 
         if (isset($data['amount']) && bccomp((string) $payment->amount, number_format((float) $data['amount'], 2, '.', ''), 2) !== 0) {
             throw new GatewayException('The amount does not match the payment.', 'amount_mismatch', 409);
+        }
+
+        if ($used = Payment::verifiedWithReference($data['reference'] ?? null, $payment->id)) {
+            throw new GatewayException("This reference already verified payment {$used->transaction_id}.", 'reference_already_used', 409);
         }
 
         if (! $this->withinWindow($payment)) {

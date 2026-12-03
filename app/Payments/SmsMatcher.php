@@ -4,6 +4,7 @@ namespace App\Payments;
 
 use App\Enums\PaymentStatus;
 use App\Models\Payment;
+use App\Models\PaymentAccount;
 use App\Models\SmsMessage;
 use App\Support\Audit;
 use App\Support\Settings;
@@ -27,8 +28,7 @@ class SmsMatcher
     public function __construct(
         private readonly Settings $settings,
         private readonly PaymentService $payments,
-    ) {
-    }
+    ) {}
 
     public function process(SmsMessage $sms): void
     {
@@ -62,11 +62,14 @@ class SmsMatcher
         // coincidentally share an amount.
         $resolved = $mode === 'phone' || $unique;
 
+        // One bank transfer pays one order: a reference (TID) that already
+        // verified a payment never verifies another.
         $canAuto = (bool) $this->settings->get('verification.sms_auto_verify', true)
             && $sms->isCredit()
-            && SmsMessage::isAuthorizedSender($sms->sender)
+            && $this->isTrustedSender($sms->sender)
             && $resolved
-            && $score >= $threshold;
+            && $score >= $threshold
+            && ! Payment::verifiedWithReference($sms->bank_ref);
 
         if ($canAuto && $this->verify($sms, $chosen, $score, $mode, ! $unique)) {
             return;
@@ -138,7 +141,7 @@ class SmsMatcher
     /**
      * Narrow the amount candidates using the payer number.
      *
-     * @return array{0: string, 1: Collection}  ['phone'|'amount', payments]
+     * @return array{0: string, 1: Collection} ['phone'|'amount', payments]
      */
     private function resolve(SmsMessage $sms, Collection $candidates): array
     {
@@ -171,8 +174,21 @@ class SmsMatcher
         $window = (int) $this->settings->get('payin.expiry_seconds') + $grace;
         $graceFloor = $sms->received_at->copy()->subSeconds($grace);
 
+        // An account linked to a forwarder phone is verified only by SMS from
+        // that phone; an unlinked phone only verifies unlinked accounts. So
+        // money arriving in one account can never mark another account's order paid.
+        $deviceAccounts = $sms->sms_device_id
+            ? PaymentAccount::withTrashed()->where('sms_device_id', $sms->sms_device_id)->pluck('id')->all()
+            : [];
+
         return Payment::query()
             ->where('amount', $sms->amount)
+            ->when(
+                $deviceAccounts !== [],
+                fn ($q) => $q->whereIn('payment_account_id', $deviceAccounts),
+                fn ($q) => $q->where(fn ($q) => $q->whereNull('payment_account_id')
+                    ->orWhereIn('payment_account_id', PaymentAccount::withTrashed()->whereNull('sms_device_id')->select('id'))),
+            )
             ->whereIn('status', [PaymentStatus::Pending->value, PaymentStatus::Expired->value])
             ->whereBetween('created_at', [
                 $sms->received_at->copy()->subSeconds($window),
@@ -181,6 +197,21 @@ class SmsMatcher
             ->get()
             ->filter(fn (Payment $p) => $p->status === PaymentStatus::Pending || $p->expires_at->gte($graceFloor))
             ->values();
+    }
+
+    /**
+     * A short code / sender ID (never a personal number) and, when the admin
+     * has listed trusted senders, one of those (case-insensitive).
+     */
+    private function isTrustedSender(?string $sender): bool
+    {
+        if (! SmsMessage::isAuthorizedSender($sender)) {
+            return false;
+        }
+
+        $list = SmsMessage::trustedSenders((string) $this->settings->get('verification.sms_senders', ''));
+
+        return $list === [] || in_array(strtolower(trim((string) $sender)), $list, true);
     }
 
     private function score(SmsMessage $sms, Payment $payment, string $mode, bool $unique): int

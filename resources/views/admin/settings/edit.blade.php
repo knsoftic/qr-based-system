@@ -158,6 +158,7 @@
                         <div class="form-row">
                             <label for="daily_limit">Daily payout limit</label>
                             <input id="daily_limit" type="number" step="0.01" name="daily_limit" value="{{ old('daily_limit', $settings['payout.daily_limit']) }}" required>
+                            <div class="hint">Per merchant, per day (Pakistan time): pending and paid withdrawals together. 0 = no daily limit.</div>
                         </div>
                     @elseif ($tab === 'fees')
                         <h2>Fee settings</h2>

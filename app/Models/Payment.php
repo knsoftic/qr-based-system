@@ -92,6 +92,24 @@ class Payment extends Model
         return $this->belongsTo(SmsMessage::class, 'sms_message_id');
     }
 
+    /**
+     * The paid payment that was already verified with this bank / wallet
+     * reference (TID), if any. One bank transfer can only pay one order.
+     */
+    public static function verifiedWithReference(?string $reference, ?int $exceptId = null): ?self
+    {
+        $reference = trim((string) $reference);
+        if ($reference === '') {
+            return null;
+        }
+
+        return self::query()
+            ->where('status', PaymentStatus::Paid->value)
+            ->where('verification_reference', $reference)
+            ->when($exceptId, fn ($q) => $q->whereKeyNot($exceptId))
+            ->first();
+    }
+
     public function isPending(): bool
     {
         return $this->status === PaymentStatus::Pending;

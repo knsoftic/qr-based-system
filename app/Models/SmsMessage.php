@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
+use App\Support\Settings;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -24,6 +25,7 @@ class SmsMessage extends Model
         'payer_phone',
         'bank_ref',
         'direction',
+        'fingerprint',
     ];
 
     protected function casts(): array
@@ -44,6 +46,43 @@ class SmsMessage extends Model
     public function matchedPayment(): BelongsTo
     {
         return $this->belongsTo(Payment::class, 'matched_payment_id');
+    }
+
+    /** The earlier copy of this same SMS (set when this one is a duplicate). */
+    public function duplicateOf(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'duplicate_of_id');
+    }
+
+    /**
+     * Keyed hash of sender + text (whitespace-normalised). The body itself is
+     * stored encrypted, so this is how the same message is recognised again.
+     */
+    public static function fingerprint(string $sender, string $body): string
+    {
+        $text = strtolower(trim($sender)).'|'.preg_replace('/\s+/u', ' ', trim($body));
+
+        return hash_hmac('sha256', $text, (string) config('app.key'));
+    }
+
+    /**
+     * The earlier copy of the same SMS received around the same time (from any
+     * device), or null. A bank sends a new text for every transfer (new TID /
+     * time), so an identical text within minutes is the same message again.
+     */
+    public function findEarlierCopy(int $minutes = 15): ?self
+    {
+        if (! $this->fingerprint) {
+            return null;
+        }
+
+        return self::query()
+            ->where('fingerprint', $this->fingerprint)
+            ->whereKeyNot($this->getKey())
+            ->where('id', '<', $this->getKey())
+            ->whereBetween('received_at', [$this->received_at->copy()->subMinutes($minutes), $this->received_at->copy()->addMinutes($minutes)])
+            ->oldest('id')
+            ->first();
     }
 
     /**
@@ -116,6 +155,20 @@ class SmsMessage extends Model
      * sender ID like "JazzCash") can verify a payment. A message from a
      * personal mobile number is never trusted: a customer could send one.
      */
+    /**
+     * The admin's trusted-sender list (one per line or comma separated),
+     * lower-cased. Empty = any short code / sender ID.
+     *
+     * @return list<string>
+     */
+    public static function trustedSenders(string $list): array
+    {
+        return array_values(array_unique(array_filter(array_map(
+            fn ($s) => strtolower(trim($s)),
+            preg_split('/[\r\n,]+/', $list) ?: [],
+        ))));
+    }
+
     public static function isAuthorizedSender(?string $sender): bool
     {
         $sender = trim((string) $sender);
@@ -153,7 +206,7 @@ class SmsMessage extends Model
             return new Collection;
         }
 
-        $window = (int) app(\App\Support\Settings::class)->get('payin.expiry_seconds') + (int) config('gateway.late_verification_grace_seconds');
+        $window = (int) app(Settings::class)->get('payin.expiry_seconds') + (int) config('gateway.late_verification_grace_seconds');
 
         return Payment::query()
             ->where('amount', $this->amount)

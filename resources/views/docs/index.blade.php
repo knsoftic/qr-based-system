@@ -44,12 +44,12 @@
         <tr><td><code>X-Api-Key</code></td><td>Your API key (<code>pk_…</code>)</td></tr>
         <tr><td><code>X-Timestamp</code></td><td>Current Unix time in seconds (must be within {{ $signatureTolerance }} s of server time)</td></tr>
         <tr><td><code>X-Signature</code></td><td>Hex HMAC-SHA256 of the string to sign, keyed with your API secret</td></tr>
-        <tr><td><code>Idempotency-Key</code></td><td>Required on <code>POST</code>. A unique value per order attempt (8–128 chars). Retrying with the same key returns the same payment instead of creating a duplicate.</td></tr>
+        <tr><td><code>Idempotency-Key</code></td><td>Required on <code>POST /payments</code> (8–128 chars), recommended on <code>POST /payouts</code>. A unique value per order or withdrawal attempt. Retrying with the same key returns the same payment / payout instead of creating a duplicate; the same key with a different body is refused (<code>409 idempotency_conflict</code>).</td></tr>
         </tbody>
     </table>
     <p>String to sign (four parts joined with a newline <code>\n</code>):</p>
     <pre>timestamp + "\n" + HTTP_METHOD + "\n" + REQUEST_URI + "\n" + RAW_BODY</pre>
-    <p><code>REQUEST_URI</code> is the path plus query string exactly as requested, e.g. <code>{{ parse_url($baseUrl, PHP_URL_PATH) }}/payments</code>. For <code>GET</code> the body is an empty string. A signature cannot be reused; the only exception is an exact retry of a <code>POST</code> with the same <code>Idempotency-Key</code>, which safely returns the original payment.</p>
+    <p><code>REQUEST_URI</code> is the path plus query string exactly as requested, e.g. <code>{{ parse_url($baseUrl, PHP_URL_PATH) }}/payments</code>. For <code>GET</code> the body is an empty string. A signature cannot be reused; the only exception is an exact retry of a <code>POST</code> with the same <code>Idempotency-Key</code> it was first sent with, which safely returns the original payment or payout.</p>
     <p>Requests are rate limited to about <strong>{{ $rateLimit }} per minute</strong>. Always use <code>https://</code>.</p>
 
     <h2 id="ip-allowlist">IP allowlist (required)</h2>

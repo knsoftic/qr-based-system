@@ -8,6 +8,20 @@ namespace App\Support;
  */
 class UrlGuard
 {
+    /** @var (\Closure(string): list<string>)|null DNS lookup override (tests). */
+    private static ?\Closure $resolver = null;
+
+    /**
+     * Replace the DNS lookup (host => IPs). Tests use it so they never depend
+     * on the network; null restores the real lookup.
+     *
+     * @param  (callable(string): list<string>)|null  $resolver
+     */
+    public static function resolveUsing(?callable $resolver): void
+    {
+        self::$resolver = $resolver ? \Closure::fromCallable($resolver) : null;
+    }
+
     /** Validation rule: the value must be a public http(s) URL. */
     public static function rule(): \Closure
     {
@@ -35,7 +49,9 @@ class UrlGuard
         }
 
         $host = trim($parts['host'], '[]');
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
+        $ips = filter_var($host, FILTER_VALIDATE_IP)
+            ? [$host]
+            : (self::$resolver ? (self::$resolver)($host) : (gethostbynamel($host) ?: []));
 
         if ($ips === []) {
             return false;

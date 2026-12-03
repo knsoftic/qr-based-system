@@ -8,6 +8,7 @@ use App\Models\Merchant;
 use App\Models\Payment;
 use App\Models\PaymentAccount;
 use App\Payments\PaymentService;
+use App\Support\LocalTime;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -17,7 +18,7 @@ class DashboardController extends Controller
         // Same as the transactions page: never show a lapsed QR as "pending".
         $payments->expireLapsed();
 
-        $today = Payment::query()->where('created_at', '>=', now()->startOfDay());
+        $today = Payment::query()->where('created_at', '>=', LocalTime::startOfDay());
 
         $todayStats = (clone $today)
             ->selectRaw('COUNT(*) as total')

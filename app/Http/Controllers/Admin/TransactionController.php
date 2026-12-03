@@ -52,6 +52,10 @@ class TransactionController extends Controller
             'note' => ['nullable', 'string', 'max:255'],
         ]);
 
+        if ($used = Payment::verifiedWithReference($data['reference'] ?? null, $payment->id)) {
+            return back()->withInput()->with('error', "Reference {$used->verification_reference} already verified {$used->transaction_id}. One bank transfer can pay only one order.");
+        }
+
         $from = $payment->status;
         $actor = 'admin:'.$request->user()->id;
         $data += ['late' => $from === PaymentStatus::Expired, 'override' => $from->isFinal()];

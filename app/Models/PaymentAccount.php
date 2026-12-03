@@ -6,6 +6,7 @@ use App\Enums\DecodeStatus;
 use App\Enums\PaymentStatus;
 use App\Payments\Providers\ProviderRegistry;
 use App\Support\Channels;
+use App\Support\LocalTime;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -25,6 +26,7 @@ class PaymentAccount extends Model
         'monthly_limit',
         'is_active',
         'maintenance',
+        'sms_device_id',
     ];
 
     /**
@@ -69,6 +71,12 @@ class PaymentAccount extends Model
      * Active, decoded, not in manual maintenance. Over-limit is checked per
      * amount by canAccept(), since it depends on the payment amount.
      */
+    /** The forwarder phone that receives this account's payment SMS. */
+    public function smsDevice(): BelongsTo
+    {
+        return $this->belongsTo(SmsDevice::class);
+    }
+
     /** The merchant this account is reserved for (null = shared pool). */
     public function merchant(): BelongsTo
     {
@@ -90,14 +98,24 @@ class PaymentAccount extends Model
     /**
      * Paid amount received today / this calendar month (resets on the 1st).
      */
+    /** Received today (since midnight Pakistan time, when wallet limits reset). */
     public function usedToday(): float
     {
-        return (float) $this->paidSince(now()->startOfDay());
+        return (float) $this->paidSince(LocalTime::startOfDay());
     }
 
     public function usedThisMonth(): float
     {
-        return (float) $this->paidSince(now()->startOfMonth());
+        return (float) $this->paidSince(LocalTime::startOfMonth());
+    }
+
+    /** Total of this account's open payments (pending and not yet expired). */
+    public function openAmount(): float
+    {
+        return (float) $this->payments()
+            ->where('status', PaymentStatus::Pending->value)
+            ->where('expires_at', '>', now())
+            ->sum('amount');
     }
 
     private function paidSince(\DateTimeInterface $since): string
@@ -121,11 +139,15 @@ class PaymentAccount extends Model
             return false;
         }
 
-        if ($this->daily_limit !== null && $this->usedToday() + $amount > (float) $this->daily_limit) {
+        // Open (unpaid, unexpired) payments count too: they may still be paid,
+        // and many at once must not push the wallet past its limit.
+        $open = $this->daily_limit !== null || $this->monthly_limit !== null ? $this->openAmount() : 0.0;
+
+        if ($this->daily_limit !== null && $this->usedToday() + $open + $amount > (float) $this->daily_limit) {
             return false;
         }
 
-        if ($this->monthly_limit !== null && $this->usedThisMonth() + $amount > (float) $this->monthly_limit) {
+        if ($this->monthly_limit !== null && $this->usedThisMonth() + $open + $amount > (float) $this->monthly_limit) {
             return false;
         }
 
@@ -188,7 +210,7 @@ class PaymentAccount extends Model
             ->first();
 
         $all = $agg($this->payments());
-        $month = $agg($this->payments()->where('created_at', '>=', now()->startOfMonth()));
+        $month = $agg($this->payments()->where('created_at', '>=', LocalTime::startOfMonth()));
 
         return [
             'all' => $this->shape($all),

@@ -29,6 +29,8 @@ class Payout extends Model
         'currency',
         'status',
         'note',
+        'idempotency_key',
+        'request_hash',
     ];
 
     protected function casts(): array

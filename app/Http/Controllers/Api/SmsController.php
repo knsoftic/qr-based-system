@@ -37,6 +37,7 @@ class SmsController extends Controller
             'received_at' => Carbon::createFromTimestampMs($data['received_at'])->utc(),
             'sim_slot' => $data['sim_slot'] ?? null,
             'sim_name' => $data['sim_name'] ?? null,
+            'fingerprint' => SmsMessage::fingerprint($data['sender'], $data['body']),
         ];
 
         try {
@@ -51,7 +52,11 @@ class SmsController extends Controller
 
         $created = $message->wasRecentlyCreated;
 
-        if ($created) {
+        if ($created && ($original = $message->findEarlierCopy())) {
+            // The same bank SMS again (app re-install, a second forwarder ...):
+            // keep it for the record, but it can never verify another payment.
+            $message->forceFill(['duplicate_of_id' => $original->id, 'auto_verified' => false])->save();
+        } elseif ($created) {
             // Match against pending payments; a strong unique match verifies it.
             // Never let a matching error stop the SMS from being stored.
             try {

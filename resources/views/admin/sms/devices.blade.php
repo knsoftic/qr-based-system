@@ -37,6 +37,13 @@
                             <td>
                                 <strong>{{ $device->name }}</strong>
                                 <div class="muted mono" style="font-size: .75rem">key …{{ $device->key_hint }}</div>
+                                <div style="font-size: .75rem">
+                                    @if ($device->accounts->isNotEmpty())
+                                        Verifies: {{ $device->accounts->pluck('name')->implode(', ') }}
+                                    @else
+                                        <span class="muted">Not linked: verifies only unlinked accounts</span>
+                                    @endif
+                                </div>
                                 @if ($device->device_info)
                                     <div class="muted" style="font-size: .75rem">
                                         {{ collect([$device->device_info['manufacturer'] ?? null, $device->device_info['model'] ?? null])->filter()->implode(' ') }}
@@ -47,6 +54,9 @@
                             </td>
                             <td class="nowrap">
                                 {{ $device->last_seen_at?->diffForHumans() ?? 'Never' }}
+                                @if ($device->last_seen_at && $device->is_active && $device->last_seen_at->lt(now()->subMinutes(15)))
+                                    <span class="badge badge--warning" title="No contact for over 15 minutes: payments on its accounts are not being auto-verified">Silent</span>
+                                @endif
                                 @if ($device->last_ip)<div class="muted mono" style="font-size: .75rem">{{ $device->last_ip }}</div>@endif
                             </td>
                             <td class="num">{{ $device->messages_count }}</td>
@@ -86,6 +96,19 @@
                             <input id="sms_threshold" type="number" name="sms_threshold" min="50" max="100" value="{{ $settings['verification.sms_threshold'] }}">
                             <div class="hint">A unique pending payment with the exact amount scores ≥ 90%. Raise this to be stricter.</div>
                         </div>
+                        <div class="form-row">
+                            <label for="sms_senders">Trusted senders</label>
+                            <textarea id="sms_senders" name="sms_senders" rows="3" class="mono" placeholder="easypaisa&#10;JazzCash&#10;8558">{{ old('sms_senders', $settings['verification.sms_senders'] ?? '') }}</textarea>
+                            <div class="hint">
+                                One per line. Only SMS from these senders can auto-verify a payment. Leave empty to trust any short code or sender ID (less safe: a promotional SMS could match).
+                                @if ($recentSenders->isNotEmpty())
+                                    Senders of "received" SMS in the last 30 days: <span class="mono">{{ $recentSenders->implode(', ') }}</span>.
+                                @endif
+                            </div>
+                        </div>
+                        @if ($unlinkedAccounts->isNotEmpty() && $devices->isNotEmpty())
+                            <div class="alert alert--warning">Not linked to a phone yet: {{ $unlinkedAccounts->implode(', ') }}. Link each account to the phone that receives its SMS (account &rarr; Edit), so an SMS can only verify payments made to that account.</div>
+                        @endif
                         <button type="submit" class="btn btn--primary">Save</button>
                     </form>
                 </div>
