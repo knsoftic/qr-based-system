@@ -12,20 +12,35 @@ use DateTimeInterface;
  *
  * A payload is only accepted after the payload format indicator, the TLV
  * structure, the mandatory data objects, the provider rules and the CRC have
- * all been verified. When building a dynamic QR only these fields change:
+ * all been verified. What a payment's QR changes depends on the QR mode
+ * (provider rule "qr_mode", overridable per account):
  *
- *   01        Point of Initiation Method -> "12" (dynamic, single use)
- *   54        Transaction Amount
- *   55/56/57  Tip / convenience fee      -> removed so the amount is exact
- *   62.05     Reference Label            -> gateway transaction ID
- *   63        CRC                        -> recalculated
+ *   dynamic        01 -> "12" (single use), 54 amount, 55-57 removed,
+ *                  62.05 reference label = gateway transaction ID
+ *   static_amount  54 amount, 55-57 removed; 01 and 62 stay as authorized.
+ *                  Some acquirers' apps (e.g. JazzCash shop / Raast P2M)
+ *                  refuse a dynamic QR they did not issue themselves.
+ *   static         the authorized QR unchanged; the payer types the amount
  *
- * Merchant account information (02-51), merchant name, city, MCC, currency
- * and country are copied unchanged from the authorized QR.
+ *   63 CRC is always recalculated. Merchant account information (02-51),
+ *   merchant name, city, MCC, currency and country are never changed.
  */
 class EmvcoMpmProvider implements QrProvider
 {
     use DescribesFields;
+
+    public const MODE_DYNAMIC = 'dynamic';
+
+    public const MODE_STATIC_AMOUNT = 'static_amount';
+
+    public const MODE_STATIC = 'static';
+
+    /** mode => [label, explanation] */
+    public const MODES = [
+        self::MODE_STATIC_AMOUNT => ['Static QR with the amount', 'The amount is filled in; the rest of the QR stays exactly as issued. Works with shop QRs whose app refuses self-made dynamic QRs.'],
+        self::MODE_DYNAMIC => ['Dynamic QR (amount + order number)', 'Single-use QR with the amount and the transaction ID as reference label.'],
+        self::MODE_STATIC => ['Original QR, payer types the amount', 'The QR is shown exactly as issued. The customer must type the exact amount shown on the payment page.'],
+    ];
 
     /**
      * tag => [name, what it does, what the gateway does with it]
@@ -80,8 +95,7 @@ class EmvcoMpmProvider implements QrProvider
     public function __construct(
         private readonly string $key,
         private readonly array $rules = [],
-    ) {
-    }
+    ) {}
 
     public function key(): string
     {
@@ -167,12 +181,35 @@ class EmvcoMpmProvider implements QrProvider
             throw new UnsupportedPayloadException('The stored payload template is invalid.');
         }
 
+        $mode = $this->mode();
+
+        if ($mode === self::MODE_STATIC) {
+            return Crc16::seal(Tlv::encode(Tlv::without($items, ['63'])));
+        }
+
         $items = Tlv::without($items, ['55', '56', '57', '63']);
-        $items = Tlv::put($items, '01', '12');
         $items = Tlv::put($items, '54', $amount);
-        $items = Tlv::put($items, '62', $this->additionalDataWithReference(Tlv::find($items, '62'), $reference));
+
+        if ($mode === self::MODE_DYNAMIC) {
+            $items = Tlv::put($items, '01', '12');
+            $items = Tlv::put($items, '62', $this->additionalDataWithReference(Tlv::find($items, '62'), $reference));
+        }
 
         return Crc16::seal(Tlv::encode($items));
+    }
+
+    /** The QR mode in effect (rule "qr_mode"; unknown values fall back to dynamic). */
+    public function mode(): string
+    {
+        $mode = $this->rules['qr_mode'] ?? self::MODE_DYNAMIC;
+
+        return array_key_exists($mode, self::MODES) ? $mode : self::MODE_DYNAMIC;
+    }
+
+    /** Does a payment QR carry the amount, or must the payer type it? */
+    public function embedsAmount(): bool
+    {
+        return $this->mode() !== self::MODE_STATIC;
     }
 
     public function describe(string $payload): array

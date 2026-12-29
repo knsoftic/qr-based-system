@@ -54,6 +54,23 @@
                     </select>
                     <div class="hint">The phone whose SIM receives this account's payment SMS. Once linked, only SMS from that phone can verify this account's payments, so money arriving in another account can never mark these orders paid.</div>
                 </div>
+                @if ($qrModes)
+                    <div class="form-row">
+                        <label for="qr_mode">QR type for payments</label>
+                        <select id="qr_mode" name="qr_mode">
+                            <option value="">Default: {{ $qrModes[$defaultQrMode][0] ?? $defaultQrMode }}</option>
+                            @foreach ($qrModes as $mode => [$label, $help])
+                                <option value="{{ $mode }}" @selected(old('qr_mode', $account->qr_mode) === $mode)>{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <div class="hint">
+                            @foreach ($qrModes as $mode => [$label, $help])
+                                <b>{{ $label }}:</b> {{ $help }}<br>
+                            @endforeach
+                            If customers' apps say "Invalid QR", try another type, then create a Test Pay-In and scan it.
+                        </div>
+                    </div>
+                @endif
                 <button type="submit" class="btn btn--primary">Save</button>
                 <a href="{{ route('admin.accounts.show', $account) }}" class="btn">Cancel</a>
             </form>

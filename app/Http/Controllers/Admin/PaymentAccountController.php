@@ -242,11 +242,15 @@ class PaymentAccountController extends Controller
             'account' => $account,
             'channels' => $channels->names(),
             'devices' => SmsDevice::query()->orderBy('name')->get(['id', 'name', 'is_active']),
+            'qrModes' => $this->providers->qrModes($account->provider),
+            'defaultQrMode' => $this->providers->defaultQrMode($account->provider),
         ]);
     }
 
     public function update(Request $request, PaymentAccount $account): RedirectResponse
     {
+        $qrModes = array_keys($this->providers->qrModes($account->provider));
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:100'],
             'channel' => ['nullable', 'string', 'max:50'],
@@ -254,6 +258,7 @@ class PaymentAccountController extends Controller
             'daily_limit' => ['nullable', 'numeric', 'min:0'],
             'monthly_limit' => ['nullable', 'numeric', 'min:0'],
             'sms_device_id' => ['nullable', 'integer', 'exists:sms_devices,id'],
+            'qr_mode' => $qrModes === [] ? ['prohibited'] : ['nullable', 'string', Rule::in($qrModes)],
         ]);
         $account->fill([
             ...$data,
@@ -261,6 +266,7 @@ class PaymentAccountController extends Controller
             'daily_limit' => $data['daily_limit'] ?? null,
             'monthly_limit' => $data['monthly_limit'] ?? null,
             'sms_device_id' => $data['sms_device_id'] ?? null,
+            'qr_mode' => $qrModes === [] ? $account->qr_mode : ($data['qr_mode'] ?? null),
         ])->save();
 
         Audit::log('account.updated', $account, ...Audit::changes($account));

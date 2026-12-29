@@ -16,7 +16,7 @@ class MerchantApiTest extends TestCase
     public function test_a_signed_request_creates_a_payment_with_a_dynamic_qr(): void
     {
         [$merchant, $secret] = $this->makeMerchant();
-        $account = $this->makeAccount();
+        $account = $this->makeAccount(attributes: ['qr_mode' => 'dynamic']);
 
         $response = $this->createPayment($merchant, $secret, ['amount' => 1500.5, 'order_id' => 'ORDER-77']);
 
@@ -195,7 +195,7 @@ class MerchantApiTest extends TestCase
 
         // Received (paid) money counts toward the limit, not pending requests.
         $this->createPayment($merchant, $secret, ['amount' => 900, 'order_id' => 'L-1'])->assertCreated();
-        \App\Models\Payment::query()->where('order_id', 'L-1')->update(['status' => 'paid', 'paid_at' => now()]);
+        Payment::query()->where('order_id', 'L-1')->update(['status' => 'paid', 'paid_at' => now()]);
 
         // 900 of 1000 used: a 300 payment would exceed it -> no account available.
         $this->createPayment($merchant, $secret, ['amount' => 300, 'order_id' => 'L-2'])->assertStatus(503);
@@ -203,7 +203,7 @@ class MerchantApiTest extends TestCase
         $this->createPayment($merchant, $secret, ['amount' => 100, 'order_id' => 'L-3'])->assertCreated();
 
         // Reaching the limit puts the account in maintenance.
-        \App\Models\Payment::query()->where('order_id', 'L-3')->update(['status' => 'paid', 'paid_at' => now()]);
+        Payment::query()->where('order_id', 'L-3')->update(['status' => 'paid', 'paid_at' => now()]);
         $this->assertSame('Daily limit reached', $account->fresh()->maintenanceReason());
     }
 
@@ -213,7 +213,7 @@ class MerchantApiTest extends TestCase
         $account = $this->makeAccount(attributes: ['monthly_limit' => 2000]);
 
         $this->createPayment($merchant, $secret, ['amount' => 2000, 'order_id' => 'M-1'])->assertCreated();
-        \App\Models\Payment::query()->where('order_id', 'M-1')->update(['status' => 'paid', 'paid_at' => now()]);
+        Payment::query()->where('order_id', 'M-1')->update(['status' => 'paid', 'paid_at' => now()]);
 
         $this->createPayment($merchant, $secret, ['amount' => 600, 'order_id' => 'M-2'])->assertStatus(503);
         $this->assertSame('Monthly limit reached', $account->fresh()->maintenanceReason());

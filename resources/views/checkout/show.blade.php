@@ -120,6 +120,9 @@
         .co-dot{width:16px;height:16px;border-radius:50%;background:var(--c-ok);color:#fff;display:grid;place-items:center;flex:none;}
         .co-dot svg{width:11px;height:11px;}
 
+        .co-type-amount{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;text-align:center;font-size:.9rem;}
+        .co-type-amount .en{display:block;font-size:.8rem;margin-top:1px;}
+        .co-type-amount b{display:block;font-size:1.15rem;margin-top:4px;color:#78350f;}
         .co-scan-hint{margin:14px 0 2px;text-align:center;}
         .co-scan-hint .ur{color:#334155;font-size:.9rem;}
         .co-scan-hint .en{display:block;color:var(--c-muted);font-size:.78rem;margin-top:1px;}
@@ -247,6 +250,10 @@
                     <p class="co-scan-hint">{!! $bi($t('step2_hint', 'یہ QR اسکین کر کے ادائیگی کریں · Scan this QR and pay')) !!}</p>
                 @endif
             </section>
+        @endif
+
+        @if ($payment->isPending() && ! $needsPhone && ! $payment->qrCarriesAmount())
+            <p class="co-type-amount">{!! $pair('ایپ میں بالکل یہی رقم لکھیں', 'Type exactly this amount in your app') !!} <b dir="ltr">{{ $payment->currency }} {{ number_format($payment->amount, 2) }}</b></p>
         @endif
 
         <section class="co-qr-wrap">

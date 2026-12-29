@@ -67,7 +67,7 @@ class PaymentService
                     'fee_amount' => $fees['fee'],
                     'net_amount' => $fees['net'],
                     'status' => PaymentStatus::Pending,
-                    'qr_payload' => $this->providers->make($account->provider)->build($account->payload_template, $amount, $transactionId, $expiresAt),
+                    'qr_payload' => $this->providers->make($account->provider, ['qr_mode' => $account->qr_mode])->build($account->payload_template, $amount, $transactionId, $expiresAt),
                     'description' => $data['description'] ?? null,
                     'customer_name' => $data['customer']['name'] ?? null,
                     'customer_email' => $data['customer']['email'] ?? null,

@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\PaymentStatus;
+use App\Payments\Emv\Tlv;
 use App\Support\Settings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -113,6 +114,25 @@ class Payment extends Model
     public function isPending(): bool
     {
         return $this->status === PaymentStatus::Pending;
+    }
+
+    /**
+     * Does the QR carry the amount? An EMVCo QR shown as issued ("static"
+     * QR mode) has no tag 54, so the payer must type the amount.
+     */
+    public function qrCarriesAmount(): bool
+    {
+        $payload = (string) $this->qr_payload;
+
+        if (! str_starts_with($payload, '000201')) {
+            return true;
+        }
+
+        try {
+            return Tlv::find(Tlv::parse($payload), '54') !== null;
+        } catch (\Throwable) {
+            return true;
+        }
     }
 
     /**

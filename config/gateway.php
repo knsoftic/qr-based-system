@@ -127,13 +127,20 @@ return [
             'rules' => [
                 'country_code' => 'PK',
                 'currency_numeric' => '586',
+                // How a payment QR is built (EmvcoMpmProvider::MODES). Shop
+                // QRs (e.g. JazzCash) are refused by banking apps once turned
+                // into a self-made dynamic QR, so only the amount is added.
+                // An admin can change it per account.
+                'qr_mode' => 'static_amount',
             ],
         ],
 
         'emvco' => [
             'name' => 'EMVCo Merchant QR (generic)',
             'adapter' => EmvcoMpmProvider::class,
-            'rules' => [],
+            'rules' => [
+                'qr_mode' => 'dynamic',
+            ],
         ],
 
     ],

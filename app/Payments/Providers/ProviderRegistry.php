@@ -24,7 +24,10 @@ class ProviderRegistry
         return config("gateway.providers.{$key}") !== null;
     }
 
-    public function make(string $key): QrProvider
+    /**
+     * @param  array<string, mixed>  $overrides  per-account rule values (null = use the provider's own)
+     */
+    public function make(string $key, array $overrides = []): QrProvider
     {
         $config = config("gateway.providers.{$key}");
 
@@ -32,6 +35,33 @@ class ProviderRegistry
             throw new InvalidArgumentException("Unknown QR provider [{$key}].");
         }
 
-        return new $config['adapter']($key, $config['rules'] ?? []);
+        $rules = array_replace($config['rules'] ?? [], array_filter($overrides, fn ($value) => $value !== null));
+
+        return new $config['adapter']($key, $rules);
+    }
+
+    /**
+     * QR modes an account on this provider can choose from (empty when the
+     * format has a single way of building a payment QR).
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public function qrModes(string $key): array
+    {
+        return $this->has($key) && is_a(config("gateway.providers.{$key}.adapter"), EmvcoMpmProvider::class, true)
+            ? EmvcoMpmProvider::MODES
+            : [];
+    }
+
+    /** The provider's default QR mode, or null when it has no modes. */
+    public function defaultQrMode(string $key): ?string
+    {
+        if ($this->qrModes($key) === []) {
+            return null;
+        }
+
+        $provider = $this->make($key);
+
+        return $provider instanceof EmvcoMpmProvider ? $provider->mode() : null;
     }
 }

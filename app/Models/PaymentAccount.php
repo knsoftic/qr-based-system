@@ -27,6 +27,7 @@ class PaymentAccount extends Model
         'is_active',
         'maintenance',
         'sms_device_id',
+        'qr_mode',
     ];
 
     /**

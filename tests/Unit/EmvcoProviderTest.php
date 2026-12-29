@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\Payment;
 use App\Payments\Emv\Crc16;
 use App\Payments\Emv\Tlv;
 use App\Payments\Exceptions\UnsupportedPayloadException;
@@ -37,7 +38,7 @@ class EmvcoProviderTest extends TestCase
 
     public function test_it_builds_a_dynamic_payload_changing_only_allowed_fields(): void
     {
-        $provider = $this->provider('raast');
+        $provider = $this->provider('raast', ['qr_mode' => 'dynamic']);
         $original = Tlv::parse(DemoSeeder::samplePayload());
         $template = $provider->inspect(DemoSeeder::samplePayload())->template;
 
@@ -115,8 +116,50 @@ class EmvcoProviderTest extends TestCase
         $provider->build($template, '0', 'TXN1');
     }
 
-    private function provider(string $key)
+    public function test_shop_qrs_default_to_static_with_the_amount(): void
     {
-        return app(ProviderRegistry::class)->make($key);
+        $provider = $this->provider('raast');
+        $original = Tlv::parse(DemoSeeder::samplePayload());
+        $built = $provider->build($provider->inspect(DemoSeeder::samplePayload())->template, '250.00', 'TXN261229000000000001');
+        $items = Tlv::parse($built);
+
+        $this->assertTrue(Crc16::isValid($built));
+        $this->assertSame('250.00', Tlv::find($items, '54'));
+        // Point of initiation and the additional data stay exactly as issued: no reference label.
+        $this->assertSame(Tlv::find($original, '01'), Tlv::find($items, '01'));
+        $this->assertSame(Tlv::find($original, '62'), Tlv::find($items, '62'));
+
+        foreach (['00', '26', '52', '53', '58', '59', '60'] as $id) {
+            $this->assertSame(Tlv::find($original, $id), Tlv::find($items, $id), "Tag {$id} must not change");
+        }
+        $this->assertSame([], array_diff(array_column($items, 'id'), [...array_column($original, 'id'), '54']));
+        $this->assertTrue($this->makePayment($built)->qrCarriesAmount());
+    }
+
+    public function test_static_mode_shows_the_qr_exactly_as_issued(): void
+    {
+        $provider = $this->provider('raast', ['qr_mode' => 'static']);
+        $built = $provider->build($provider->inspect(DemoSeeder::samplePayload())->template, '250.00', 'TXN1');
+
+        $this->assertSame(DemoSeeder::samplePayload(), $built);
+        $this->assertFalse($this->makePayment($built)->qrCarriesAmount());
+    }
+
+    public function test_an_unknown_qr_mode_falls_back_to_dynamic(): void
+    {
+        $provider = $this->provider('raast', ['qr_mode' => 'nonsense']);
+        $built = $provider->build($provider->inspect(DemoSeeder::samplePayload())->template, '5.00', 'TXN2');
+
+        $this->assertSame('12', Tlv::find(Tlv::parse($built), '01'));
+    }
+
+    private function makePayment(string $payload): Payment
+    {
+        return (new Payment)->forceFill(['qr_payload' => $payload]);
+    }
+
+    private function provider(string $key, array $overrides = [])
+    {
+        return app(ProviderRegistry::class)->make($key, $overrides);
     }
 }
