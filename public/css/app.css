@@ -820,7 +820,9 @@ pre.json {
 
 /* Staff permission grid */
 .perm-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 1rem 1.5rem; margin-top: .5rem; }
-.perm-group-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: .45rem; }
+.perm-group-title { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: .45rem; display: flex; justify-content: space-between; gap: .5rem; }
+.perm-group-tools { font-weight: 500; text-transform: none; letter-spacing: 0; font-size: .75rem; white-space: nowrap; }
+.perm-group-tools .link-btn { font-size: .75rem; }
 .perm-group label.checkbox { display: flex; align-items: center; gap: .45rem; margin-bottom: .3rem; font-size: .9rem; }
 
 /* ---------- Docs ---------- */

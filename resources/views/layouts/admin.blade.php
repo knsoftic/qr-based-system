@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>@yield('title', 'Admin') · {{ config('app.name') }}</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=12">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=13">
     <script>try{if(localStorage.getItem('rqSidebar')==='mini')document.documentElement.classList.add('sidebar-collapsed');}catch(e){}</script>
 </head>
 <body>
@@ -92,7 +92,7 @@
             @endif
 
             <div class="nav-section">System</div>
-            @if ($can('staff.manage'))
+            @if ($admin->isSuperAdmin())
                 <a href="{{ route('admin.admins.index') }}" title="Staff & roles" @class(['active' => request()->routeIs('admin.admins.*')])><x-icon name="users" /> <span class="nav-label">Staff &amp; Roles</span></a>
             @endif
             <a href="{{ route('docs') }}" target="_blank" rel="noopener" title="API Docs"><x-icon name="book" /> <span class="nav-label">API Docs</span> <x-icon name="external" :size="14" class="nav-external" /></a>

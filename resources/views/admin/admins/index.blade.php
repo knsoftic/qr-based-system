@@ -33,7 +33,7 @@
                             <strong>{{ $u->name }}</strong>
                             <div class="muted">{{ $u->email }}</div>
                         </td>
-                        <td><span class="badge badge--{{ $u->isSuperAdmin() ? 'active' : ($u->isManager() ? 'warning' : 'inactive') }}">{{ $u->roleLabel() }}</span></td>
+                        <td><span class="badge badge--{{ $u->isAdminLevel() ? 'active' : ($u->isManager() ? 'warning' : 'inactive') }}">{{ $u->roleLabel() }}</span></td>
                         <td>{{ $u->parent?->name ?? '—' }}</td>
                         <td>
                             @if ($u->isSuperAdmin())

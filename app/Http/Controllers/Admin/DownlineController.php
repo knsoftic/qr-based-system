@@ -54,7 +54,7 @@ class DownlineController extends Controller
 
         return view('admin.downline.index', [
             'rows' => $rows,
-            'showAgent' => $user->hasPermission('staff.manage') || $user->isManager(),
+            'showAgent' => $user->isAdminLevel() || $user->isManager(),
             'totalVolume' => (float) $rows->sum('volume'),
             'totalOrders' => (int) $rows->sum('total'),
         ]);
@@ -80,7 +80,7 @@ class DownlineController extends Controller
      */
     private function scopeIds(User $user): array
     {
-        if ($user->hasPermission('staff.manage')) {
+        if ($user->isAdminLevel()) {
             return Merchant::query()->whereNotNull('agent_id')->pluck('id')->all();
         }
 

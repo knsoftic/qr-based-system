@@ -29,7 +29,7 @@ class SettlementController extends Controller
         $end = $month->copy()->endOfMonth()->setTimezone(config('app.timezone'));
 
         $user = $request->user();
-        $isAdmin = $user->hasPermission('staff.manage');
+        $isAdmin = $user->isAdminLevel();
 
         $people = $isAdmin
             ? User::query()->whereIn('role', [User::ROLE_MANAGER, User::ROLE_AGENT])->orderBy('role')->orderBy('name')->get()

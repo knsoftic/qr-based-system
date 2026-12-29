@@ -7,6 +7,7 @@ use App\Http\Middleware\EnforceIpAllowlist;
 use App\Http\Middleware\EnforcePermission;
 use App\Http\Middleware\EnsureAdminIsActive;
 use App\Http\Middleware\EnsureMerchantPortal;
+use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\SecurityHeaders;
 use App\Payments\Exceptions\GatewayException;
 use Illuminate\Foundation\Application;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'merchant.auth' => AuthenticateMerchant::class,
             'ip.allow' => EnforceIpAllowlist::class,
             'perm' => EnforcePermission::class,
+            'super' => EnsureSuperAdmin::class,
             'merchant.portal' => EnsureMerchantPortal::class,
             'sms.device' => AuthenticateSmsDevice::class,
             'verifier.auth' => AuthenticateVerifier::class,

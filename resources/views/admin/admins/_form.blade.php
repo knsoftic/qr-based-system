@@ -4,6 +4,7 @@
     $current = old('permissions', $user->permissions ?? []);
     $defaults = [
         'super_admin' => Permissions::defaultsFor('super_admin'),
+        'admin' => Permissions::defaultsFor('admin'),
         'manager' => Permissions::defaultsFor('manager'),
         'agent' => Permissions::defaultsFor('agent'),
     ];
@@ -28,7 +29,7 @@
                 <option value="{{ $key }}" @selected(old('role', $user->role) === $key)>{{ $label }}</option>
             @endforeach
         </select>
-        <div class="hint">Super Admin has full access. Manager / Agent are limited to the permissions ticked below.</div>
+        <div class="hint">Super Admin has full access and is the only one who manages staff and permissions. Admin, Manager and Agent can only do what is ticked below.</div>
     </div>
     <div class="form-row" data-staff-only>
         <label for="parent_id">Supervisor (optional)</label>
@@ -74,11 +75,16 @@
 
 <fieldset class="fieldset" data-staff-only id="permissions-box">
     <legend>Permissions</legend>
-    <p class="hint mt-0">What this person can do in the panel. <button type="button" class="btn btn--sm" id="apply-defaults">Apply role defaults</button></p>
+    <p class="hint mt-0">What this person can do in the panel. Anything not ticked is hidden and blocked for them.
+        <button type="button" class="btn btn--sm" id="apply-defaults">Apply role defaults</button>
+        <button type="button" class="btn btn--sm" data-perm-all="1">Tick all</button>
+        <button type="button" class="btn btn--sm" data-perm-all="0">Clear all</button></p>
     <div class="perm-groups">
         @foreach (Permissions::GROUPS as $group => $perms)
-            <div class="perm-group">
-                <div class="perm-group-title">{{ $group }}</div>
+            <div class="perm-group" data-perm-group>
+                <div class="perm-group-title">{{ $group }}
+                    <span class="perm-group-tools"><button type="button" class="link-btn" data-perm-set="1">All</button> · <button type="button" class="link-btn" data-perm-set="0">None</button></span>
+                </div>
                 @foreach ($perms as $key => $label)
                     <label class="checkbox"><input type="checkbox" name="permissions[]" value="{{ $key }}" @checked(in_array($key, $current, true))> {{ $label }}</label>
                 @endforeach
@@ -109,6 +115,17 @@
         if (!any) { applyDefaults(); }
     });
     document.getElementById('apply-defaults').addEventListener('click', applyDefaults);
+    function setAll(scope, on) {
+        scope.querySelectorAll('input[type="checkbox"]').forEach(function (cb) { cb.checked = on; });
+    }
+    box.querySelectorAll('[data-perm-all]').forEach(function (btn) {
+        btn.addEventListener('click', function () { setAll(box, btn.getAttribute('data-perm-all') === '1'); });
+    });
+    box.querySelectorAll('[data-perm-set]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            setAll(btn.closest('[data-perm-group]'), btn.getAttribute('data-perm-set') === '1');
+        });
+    });
     sync();
 })();
 </script>

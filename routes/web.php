@@ -163,7 +163,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('logs/transactions', [LogController::class, 'events'])->middleware('perm:logs.view')->name('logs.events');
         Route::get('logs/callbacks', [LogController::class, 'callbacks'])->middleware('perm:logs.view')->name('logs.callbacks');
 
-        Route::middleware('perm:staff.manage')->group(function () {
+        Route::middleware('super')->group(function () {
             Route::get('admins', [AdminUserController::class, 'index'])->name('admins.index');
             Route::get('admins/create', [AdminUserController::class, 'create'])->name('admins.create');
             Route::post('admins', [AdminUserController::class, 'store'])->name('admins.store');

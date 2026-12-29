@@ -18,12 +18,15 @@ class User extends Authenticatable
 
     public const ROLE_SUPER = 'super_admin';
 
+    public const ROLE_ADMIN = 'admin';
+
     public const ROLE_MANAGER = 'manager';
 
     public const ROLE_AGENT = 'agent';
 
     public const ROLES = [
         self::ROLE_SUPER => 'Super Admin',
+        self::ROLE_ADMIN => 'Admin',
         self::ROLE_MANAGER => 'Manager',
         self::ROLE_AGENT => 'Agent',
     ];
@@ -97,6 +100,21 @@ class User extends Authenticatable
     public function isSuperAdmin(): bool
     {
         return $this->role === self::ROLE_SUPER;
+    }
+
+    /** An Admin: limited to the permissions a Super Admin ticked for them. */
+    public function isAdmin(): bool
+    {
+        return $this->role === self::ROLE_ADMIN;
+    }
+
+    /**
+     * Super Admin or Admin: sees all staff's work (downlines, settlements)
+     * where a manager / agent only sees their own.
+     */
+    public function isAdminLevel(): bool
+    {
+        return $this->isSuperAdmin() || $this->isAdmin();
     }
 
     public function isManager(): bool

@@ -3,10 +3,11 @@
 namespace App\Support;
 
 /**
- * The staff permission catalogue. A super_admin bypasses all of these; a
- * manager or agent only has the keys stored on their user record. The admin
- * ticks these when creating / editing a staff member; defaultsFor() seeds a
- * sensible set when a role is picked.
+ * The staff permission catalogue. A super_admin bypasses all of these; an
+ * admin, manager or agent only has the keys stored on their user record. Only
+ * a super_admin manages staff and ticks these when creating / editing one
+ * (staff management itself is not grantable); defaultsFor() seeds a sensible
+ * set when a role is picked.
  */
 class Permissions
 {
@@ -51,9 +52,6 @@ class Permissions
             'settings.manage' => 'Manage gateway settings',
             'checkout.manage' => 'Manage checkout page',
         ],
-        'Staff' => [
-            'staff.manage' => 'Manage staff, roles & permissions',
-        ],
     ];
 
     /**
@@ -90,8 +88,9 @@ class Permissions
     }
 
     /**
-     * Sensible starting permissions when a role is selected. Managers get
-     * read-only tracking; agents can submit requests and see their own work.
+     * Sensible starting permissions when a role is selected. Admins run the
+     * daily operations, managers get read-only tracking, agents can submit
+     * requests and see their own work.
      *
      * @return list<string>
      */
@@ -99,6 +98,11 @@ class Permissions
     {
         return match ($role) {
             'super_admin' => self::all(),
+            // Day-to-day operations; settings, checkout and everyone's pay stay
+            // with the Super Admin unless ticked.
+            'admin' => array_values(array_diff(self::all(), [
+                'settings.manage', 'checkout.manage', 'settlements.view', 'requests.submit',
+            ])),
             'manager' => [
                 'merchants.view', 'accounts.view', 'transactions.view',
                 'payouts.view', 'reports.view', 'logs.view', 'sms.view', 'settlements.view', 'downline.view',
