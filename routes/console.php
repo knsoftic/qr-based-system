@@ -5,6 +5,7 @@ use App\Jobs\SendPaymentCallback;
 use App\Models\AccountMonthlyStat;
 use App\Models\Payment;
 use App\Models\PaymentAccount;
+use App\Models\StaffActivity;
 use App\Models\User;
 use App\Payments\CallbackDispatcher;
 use App\Payments\PaymentService;
@@ -180,5 +181,7 @@ Artisan::command('telegram:test {chat : Telegram chat id to message}', function 
 // aaPanel cron task and a crontab entry), each task still runs only once.
 Schedule::command('payments:expire')->everyMinute()->withoutOverlapping()->onOneServer();
 Schedule::command('payments:retry-callbacks')->everyFiveMinutes()->withoutOverlapping()->onOneServer();
+// Staff activity older than StaffActivity::KEEP_DAYS is deleted nightly.
+Schedule::command('model:prune', ['--model' => [StaffActivity::class]])->dailyAt('03:15')->onOneServer();
 // 1st of each month, just after midnight (Asia/Karachi): snapshot last month.
 Schedule::command('accounts:close-month')->monthlyOn(1, '00:05')->timezone('Asia/Karachi')->onOneServer();

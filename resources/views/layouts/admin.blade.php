@@ -94,6 +94,7 @@
             <div class="nav-section">System</div>
             @if ($admin->isSuperAdmin())
                 <a href="{{ route('admin.admins.index') }}" title="Staff & roles" @class(['active' => request()->routeIs('admin.admins.*')])><x-icon name="users" /> <span class="nav-label">Staff &amp; Roles</span></a>
+                <a href="{{ route('admin.staff-activity.index') }}" title="Staff activity" @class(['active' => request()->routeIs('admin.staff-activity.*')])><x-icon name="activity" /> <span class="nav-label">Staff Activity</span></a>
             @endif
             <a href="{{ route('docs') }}" target="_blank" rel="noopener" title="API Docs"><x-icon name="book" /> <span class="nav-label">API Docs</span> <x-icon name="external" :size="14" class="nav-external" /></a>
         </nav>

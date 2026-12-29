@@ -15,6 +15,7 @@ use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\SettlementController;
 use App\Http\Controllers\Admin\SmsController;
+use App\Http\Controllers\Admin\StaffActivityController;
 use App\Http\Controllers\Admin\TelegramController;
 use App\Http\Controllers\Admin\TransactionController;
 use App\Http\Controllers\CheckoutController;
@@ -88,7 +89,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('login', [AuthController::class, 'login'])->middleware('throttle:admin-login')->name('login.attempt');
     });
 
-    Route::middleware(['auth', 'admin.active'])->group(function () {
+    Route::middleware(['auth', 'admin.active', 'staff.activity'])->group(function () {
         Route::post('logout', [AuthController::class, 'logout'])->name('logout');
         Route::get('/', DashboardController::class)->name('dashboard');
 
@@ -164,6 +165,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('logs/callbacks', [LogController::class, 'callbacks'])->middleware('perm:logs.view')->name('logs.callbacks');
 
         Route::middleware('super')->group(function () {
+            Route::get('staff-activity', [StaffActivityController::class, 'index'])->name('staff-activity.index');
             Route::get('admins', [AdminUserController::class, 'index'])->name('admins.index');
             Route::get('admins/create', [AdminUserController::class, 'create'])->name('admins.create');
             Route::post('admins', [AdminUserController::class, 'store'])->name('admins.store');

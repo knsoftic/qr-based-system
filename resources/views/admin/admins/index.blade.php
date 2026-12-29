@@ -55,6 +55,7 @@
                         </td>
                         <td><span class="badge badge--{{ $u->is_active ? 'active' : 'inactive' }}">{{ $u->is_active ? 'Active' : 'Disabled' }}</span></td>
                         <td class="text-right nowrap">
+                            <a href="{{ route('admin.staff-activity.index', ['user_id' => $u->id]) }}" class="btn btn--sm">Activity</a>
                             <a href="{{ route('admin.admins.edit', $u) }}" class="btn btn--sm">Edit</a>
                             @unless ($u->is(auth()->user()))
                                 <form method="POST" action="{{ route('admin.admins.toggle', $u) }}" class="inline-form">
