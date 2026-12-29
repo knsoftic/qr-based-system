@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Admin login · {{ config('app.name') }}</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=10">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=13">
 </head>
 <body class="auth-body">
 <div class="auth-split">
@@ -47,9 +47,13 @@
                 </div>
                 <div class="form-row">
                     <label for="password">Password</label>
-                    <div class="input-icon">
+                    <div class="input-icon input-icon--toggle">
                         <x-icon name="lock" :size="16" />
                         <input id="password" type="password" name="password" required autocomplete="current-password">
+                        <button type="button" class="pw-toggle" data-pw-toggle="password" aria-controls="password" aria-pressed="false" aria-label="Show password" title="Show password">
+                            <x-icon name="eye" :size="18" class="pw-toggle__show" />
+                            <x-icon name="eye-off" :size="18" class="pw-toggle__hide" />
+                        </button>
                     </div>
                 </div>
                 <div class="form-row">
@@ -60,5 +64,27 @@
         </div>
     </section>
 </div>
+<script>
+    // Eye button: show / hide the password while typing it.
+    document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {
+        var input = document.getElementById(btn.getAttribute('data-pw-toggle'));
+        if (!input) return;
+
+        btn.addEventListener('click', function () {
+            var show = input.type === 'password';
+            var label = show ? 'Hide password' : 'Show password';
+            input.type = show ? 'text' : 'password';
+            btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            btn.setAttribute('aria-label', label);
+            btn.title = label;
+            input.focus();
+        });
+
+        // Hide it again before sending, so the browser still treats it as a password.
+        if (input.form) {
+            input.form.addEventListener('submit', function () { input.type = 'password'; });
+        }
+    });
+</script>
 </body>
 </html>
