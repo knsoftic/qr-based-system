@@ -43,8 +43,9 @@ class MerchantPortalTest extends TestCase
 
         $this->get(route('merchant.login'))
             ->assertOk()
-            ->assertSee('Merchant login')
-            ->assertSee('Enter your merchant details to sign in to your account.');
+            ->assertSee('lang="zh-CN"', false)  // the merchant console is Chinese
+            ->assertSee('商户登录')               // "Merchant login"
+            ->assertSee('请输入商户账号和密码登录。');
 
         // A signed-in merchant goes straight to the dashboard.
         $this->portalMerchant();
@@ -124,12 +125,12 @@ class MerchantPortalTest extends TestCase
         $this->signIn();
         $this->get(route('merchant.dashboard'))
             ->assertOk()
-            ->assertSee('Available balance')
+            ->assertSee('可用余额')          // available balance
             ->assertSee('970.00')          // balance = net of paid
-            ->assertSee('Pay-In · Today')
-            ->assertSee('Pay-Out · Today')
-            ->assertSee('Completed · Today')
-            ->assertSee('Failed / expired · Today');
+            ->assertSee('代收 · 今日')        // pay-in · today
+            ->assertSee('代付 · 今日')        // pay-out · today
+            ->assertSee('成功订单 · 今日')     // completed · today
+            ->assertSee('失败 / 过期 · 今日'); // failed / expired · today
     }
 
     private function paymentRow(Merchant $merchant, string $order, string $status, array $extra = []): array
@@ -293,7 +294,7 @@ class MerchantPortalTest extends TestCase
         $this->post(route('merchant.verify.credentials'), ['api_key' => $merchant->api_key, 'api_secret' => 'sk_wrong'])
             ->assertSessionHas('credential_check', ['key' => true, 'secret' => false]);
 
-        $this->get(route('merchant.verify'))->assertSee('does not match')->assertDontSee($secret);
+        $this->get(route('merchant.verify'))->assertSee('不一致')->assertDontSee($secret); // "does not match"
     }
 
     public function test_signature_check_rebuilds_the_signature_like_the_api(): void
@@ -359,7 +360,7 @@ class MerchantPortalTest extends TestCase
 
         $this->get(route('merchant.payments'))
             ->assertOk()
-            ->assertSee('Net received')
+            ->assertSee('实际到账') // net received
             ->assertSee('page=2', false); // 30 payments -> a second page
 
         $this->get(route('merchant.payments', ['page' => 2]))->assertOk()->assertSee('ORD-1');
@@ -403,9 +404,9 @@ class MerchantPortalTest extends TestCase
         $merchant->payments()->limit(2)->get()->each(fn ($p) => $p->forceFill(['created_at' => now()->subDays(10)])->save());
         $this->signIn();
 
-        $this->get(route('merchant.dashboard'))->assertOk()->assertSee('Orders · Today')->assertSee('View all 4');
-        $this->get(route('merchant.dashboard', ['period' => 'all']))->assertOk()->assertSee('Orders · All time');
-        $this->get(route('merchant.dashboard', ['period' => 'bogus']))->assertOk()->assertSee('Orders · Today');
+        $this->get(route('merchant.dashboard'))->assertOk()->assertSee('订单总数 · 今日')->assertSee('查看全部 4 笔');
+        $this->get(route('merchant.dashboard', ['period' => 'all']))->assertOk()->assertSee('订单总数 · 全部');
+        $this->get(route('merchant.dashboard', ['period' => 'bogus']))->assertOk()->assertSee('订单总数 · 今日');
     }
 
     public function test_payment_detail_shows_own_payment_only(): void
@@ -422,8 +423,8 @@ class MerchantPortalTest extends TestCase
         $this->get(route('merchant.payments.show', $mine->payment_id))
             ->assertOk()
             ->assertSee('DETAIL-1')
-            ->assertSee('Payment created')
-            ->assertSee('Net to you')
+            ->assertSee('订单已创建') // timeline: payment created
+            ->assertSee('到账金额')  // net to you
             ->assertDontSee($mine->account->name); // the gateway account is never shown
 
         $this->get(route('merchant.payments.show', $theirs->payment_id))->assertNotFound();
@@ -491,7 +492,7 @@ class MerchantPortalTest extends TestCase
 
         $this->get(route('merchant.statement'))
             ->assertOk()
-            ->assertSee('Closing balance')
+            ->assertSee('期末余额') // closing balance
             ->assertSee($available);
 
         $csv = $this->get(route('merchant.statement.export'))->assertOk()->streamedContent();
@@ -518,7 +519,7 @@ class MerchantPortalTest extends TestCase
 
         // Today: hourly, midnight to 11 PM.
         $today = $this->get(route('merchant.dashboard'))->assertOk()
-            ->assertSee('Paid volume')->assertSee('Success rate')->assertSee('Show as table')
+            ->assertSee('成功金额')->assertSee('成功率')->assertSee('以表格显示') // paid volume, success rate, show as table
             ->viewData('chart');
         $this->assertSame('hour', $today['unit']);
         $this->assertCount(24, $today['buckets']); // the whole day; hours after 3 PM are still to come
@@ -552,8 +553,8 @@ class MerchantPortalTest extends TestCase
         $this->signIn();
 
         $this->get(route('merchant.dashboard'))->assertOk()
-            ->assertSee('nothing to chart')
-            ->assertDontSee('Show as table');
+            ->assertSee('暂无图表数据')     // nothing to chart
+            ->assertDontSee('以表格显示');
     }
 
     private function bucketNumbers(array $bucket): array

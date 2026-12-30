@@ -28,7 +28,7 @@ use Illuminate\Support\Facades\Route;
 
 // The public front door is the merchant login (signed-in merchants land on their dashboard).
 Route::redirect('/', '/merchant/login');
-Route::get('/docs', DocsController::class)->name('docs');
+Route::get('/docs', DocsController::class)->middleware('locale:zh_CN')->name('docs');
 
 Route::middleware('throttle:checkout')->group(function () {
     Route::get('/checkout/{key}', [CheckoutController::class, 'show'])->name('checkout.show');
@@ -46,7 +46,8 @@ Route::middleware('throttle:checkout')->group(function () {
 
 Route::post('/p/{code}', [PaymentLinkController::class, 'pay'])->middleware('throttle:paylink')->name('paylink.pay');
 
-Route::prefix('merchant')->name('merchant.')->group(function () {
+// The merchant console is Chinese; the admin console stays English.
+Route::prefix('merchant')->name('merchant.')->middleware('locale:zh_CN')->group(function () {
     Route::middleware('guest:merchant')->group(function () {
         Route::get('login', [MerchantAuthController::class, 'showLogin'])->name('login');
         Route::post('login', [MerchantAuthController::class, 'login'])->middleware('throttle:merchant-login')->name('login.attempt');

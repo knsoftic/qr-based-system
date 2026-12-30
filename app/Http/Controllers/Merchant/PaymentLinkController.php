@@ -64,7 +64,7 @@ class PaymentLinkController extends Controller
 
         Audit::log('merchant.payment_link_created', $link, [], ['code' => $link->code, 'amount' => $link->amount], byAdmin: false);
 
-        return redirect()->route('merchant.links')->with('success', 'Payment link created: '.$link->url());
+        return redirect()->route('merchant.links')->with('success', __('Payment link created: :url', ['url' => $link->url()]));
     }
 
     public function toggle(Request $request, int $id): RedirectResponse
@@ -74,7 +74,7 @@ class PaymentLinkController extends Controller
 
         Audit::log($link->is_active ? 'merchant.payment_link_enabled' : 'merchant.payment_link_disabled', $link, byAdmin: false);
 
-        return redirect()->route('merchant.links')->with('success', $link->is_active ? 'Link activated.' : 'Link deactivated; customers can no longer pay through it.');
+        return redirect()->route('merchant.links')->with('success', $link->is_active ? __('Link activated.') : __('Link deactivated; customers can no longer pay through it.'));
     }
 
     /** A QR of the link URL, to print at a counter or share as an image. */

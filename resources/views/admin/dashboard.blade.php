@@ -16,22 +16,26 @@
     </div>
 
     <div class="grid grid-4">
-        <div class="stat">
+        <div class="stat stat--tile">
+            <x-icon name="wallet" :size="40" class="stat-ic" />
             <div class="stat-label">Paid volume today</div>
             <div class="stat-value">{{ number_format($stats['today_volume'], 2) }}</div>
             <div class="stat-note">Fees {{ number_format($stats['today_fees'], 2) }}</div>
         </div>
-        <div class="stat">
+        <div class="stat stat--tile">
+            <x-icon name="transactions" :size="40" class="stat-ic" />
             <div class="stat-label">Payments today</div>
             <div class="stat-value">{{ $stats['today_paid'] }} / {{ $stats['today_total'] }}</div>
             <div class="stat-note">{{ $stats['success_rate'] }}% success rate</div>
         </div>
-        <div class="stat">
+        <div class="stat stat--tile">
+            <x-icon name="clock" :size="40" class="stat-ic" />
             <div class="stat-label">Open (pending) QR codes</div>
             <div class="stat-value">{{ $stats['pending'] }}</div>
             <div class="stat-note">Expire automatically</div>
         </div>
-        <div class="stat">
+        <div class="stat stat--tile">
+            <x-icon name="qr" :size="40" class="stat-ic" />
             <div class="stat-label">Active accounts</div>
             <div class="stat-value">{{ $stats['active_accounts'] }} / {{ $stats['total_accounts'] }}</div>
             <div class="stat-note">{{ $stats['merchants'] }} active merchant(s)</div>
@@ -39,13 +43,13 @@
     </div>
 
     @if ($stats['active_accounts'] === 0)
-        <div class="alert alert--warning" style="margin-top: 1.25rem">
+        <div class="alert alert--warning" style="margin-top: 16px">
             No active payment account. New payment requests will be rejected until you
             <a href="{{ route('admin.accounts.create') }}">upload an authorized QR</a> and activate it.
         </div>
     @endif
 
-    <div class="card" style="margin-top: 1.25rem">
+    <div class="card" style="margin-top: 16px">
         <div class="card-head">
             <h2>Recent transactions</h2>
             <a href="{{ route('admin.transactions.index') }}">View all →</a>

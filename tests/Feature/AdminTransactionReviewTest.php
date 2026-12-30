@@ -144,7 +144,7 @@ class AdminTransactionReviewTest extends TestCase
 
         $this->post(route('merchant.login.attempt'), ['username' => 'revshop', 'password' => 'portal-pass-123']);
         $this->get(route('merchant.payments.show', $payment->payment_id))->assertOk()
-            ->assertSee('Payment reversed (money not received)')
+            ->assertSee('订单已冲正（未收到款项）') // "Payment reversed (money not received)" in the Chinese console
             ->assertDontSee('internal note');
     }
 }

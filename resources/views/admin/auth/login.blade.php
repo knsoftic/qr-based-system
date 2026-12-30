@@ -5,65 +5,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>Admin login · {{ config('app.name') }}</title>
-    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=13">
+    <link rel="stylesheet" href="{{ asset('css/app.css') }}?v=20">
 </head>
 <body class="auth-body">
-<div class="auth-split">
-    <section class="auth-brand">
+<div class="login-box">
+    <section class="login-side">
         <div class="brand"><span class="brand-mark">QR</span> {{ config('app.name') }}</div>
 
         <div>
             <h1>Gateway admin console</h1>
             <p>Manage payment accounts, merchants, transactions and settings.</p>
-            <ul class="auth-points">
-                <li><x-icon name="qr" /> Authorized QR accounts, decoded and verified</li>
-                <li><x-icon name="transactions" /> Live transactions and manual verification</li>
-                <li><x-icon name="clipboard" /> Every admin action is written to the audit log</li>
+            <ul class="login-points">
+                <li><x-icon name="qr" :size="16" /> Authorized QR accounts, decoded and verified</li>
+                <li><x-icon name="transactions" :size="16" /> Live transactions and manual verification</li>
+                <li><x-icon name="clipboard" :size="16" /> Every admin action is written to the audit log</li>
             </ul>
         </div>
 
         <div class="auth-foot">Restricted area · all sign-in attempts are logged</div>
     </section>
 
-    <section class="auth-panel">
-        <div class="auth-card">
-            <div class="brand"><span class="brand-mark">QR</span> {{ config('app.name') }}</div>
+    <section class="login-form">
+        <div class="brand"><span class="brand-mark">QR</span> {{ config('app.name') }}</div>
 
-            <h2>Admin sign in</h2>
-            <p class="lead">Restricted area. All sign-in attempts are logged.</p>
+        <h2>Admin sign in</h2>
+        <p class="lead">Restricted area. All sign-in attempts are logged.</p>
 
-            @if ($errors->any())
-                <div class="alert alert--danger">{{ $errors->first() }}</div>
-            @endif
+        @if ($errors->any())
+            <div class="alert alert--danger">{{ $errors->first() }}</div>
+        @endif
 
-            <form method="POST" action="{{ route('admin.login.attempt') }}">
-                @csrf
-                <div class="form-row">
-                    <label for="email">Email</label>
-                    <div class="input-icon">
-                        <x-icon name="users" :size="16" />
-                        <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username">
-                    </div>
+        <form method="POST" action="{{ route('admin.login.attempt') }}">
+            @csrf
+            <div class="form-row">
+                <label for="email">Email</label>
+                <div class="input-icon">
+                    <x-icon name="user" :size="16" />
+                    <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="username" placeholder="admin@example.com">
                 </div>
-                <div class="form-row">
-                    <label for="password">Password</label>
-                    <div class="input-icon input-icon--toggle">
-                        <x-icon name="lock" :size="16" />
-                        <input id="password" type="password" name="password" required autocomplete="current-password">
-                        <button type="button" class="pw-toggle" data-pw-toggle="password" aria-controls="password" aria-pressed="false" aria-label="Show password" title="Show password">
-                            <x-icon name="eye" :size="18" class="pw-toggle__show" />
-                            <x-icon name="eye-off" :size="18" class="pw-toggle__hide" />
-                        </button>
-                    </div>
+            </div>
+            <div class="form-row">
+                <label for="password">Password</label>
+                <div class="input-icon input-icon--toggle">
+                    <x-icon name="lock" :size="16" />
+                    <input id="password" type="password" name="password" required autocomplete="current-password" placeholder="Password">
+                    <button type="button" class="pw-toggle" data-pw-toggle="password" aria-controls="password" aria-pressed="false" aria-label="Show password" title="Show password">
+                        <x-icon name="eye" :size="18" class="pw-toggle__show" />
+                        <x-icon name="eye-off" :size="18" class="pw-toggle__hide" />
+                    </button>
                 </div>
-                <div class="form-row">
-                    <label class="checkbox"><input type="checkbox" name="remember" value="1"> Keep me signed in</label>
-                </div>
-                <button type="submit" class="btn btn--primary btn--block">Sign in</button>
-            </form>
-        </div>
+            </div>
+            <div class="form-row">
+                <label class="checkbox"><input type="checkbox" name="remember" value="1"> Keep me signed in</label>
+            </div>
+            <button type="submit" class="btn btn--primary btn--block">Sign in</button>
+        </form>
     </section>
 </div>
+<div class="login-copy">© {{ date('Y') }} {{ config('app.name') }} · Admin console</div>
 <script>
     // Eye button: show / hide the password while typing it.
     document.querySelectorAll('[data-pw-toggle]').forEach(function (btn) {

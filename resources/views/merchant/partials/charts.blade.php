@@ -48,7 +48,7 @@
 @endphp
 
 <style>
-    .mc-pair { display: grid; grid-template-columns: 1fr; gap: 1.4rem; margin-top: 1.4rem; }
+    .mc-pair { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 16px; }
     @media (min-width: 900px) { .mc-pair { grid-template-columns: 1fr 1fr; } }
     .mc-pair .card { margin: 0; }
     .mc-sub { color: var(--muted); font-size: .8rem; margin-top: .15rem; }
@@ -60,7 +60,7 @@
     .mc-col { flex: 1; height: 100%; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 0; background: none; cursor: default; }
     .mc-col:focus-visible { outline: 2px solid var(--primary-ring); outline-offset: 1px; border-radius: 4px; }
     .mc-bar { display: block; width: min(24px, 100%); background: var(--primary); border-radius: 4px 4px 0 0; }
-    .mc-col:hover .mc-bar, .mc-col:focus-visible .mc-bar { background: #6366f1; }
+    .mc-col:hover .mc-bar, .mc-col:focus-visible .mc-bar { background: var(--primary-strong); }
     .mc-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
     .mc-dot { position: absolute; width: 8px; height: 8px; margin: 0 0 -4px -4px; border-radius: 50%; background: var(--primary); box-shadow: 0 0 0 2px var(--surface); pointer-events: none; }
     .mc-cross { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--border-strong); pointer-events: none; }
@@ -74,15 +74,15 @@
 </style>
 
 @if ($chart['orders'] === 0)
-    <div class="card" style="margin-top: 1.4rem">
-        <div class="card-body"><p class="muted mb-0">No payments in {{ strtolower($periodLabel) }} yet, so there is nothing to chart. Try a longer period above.</p></div>
+    <div class="card" style="margin-top: 16px">
+        <div class="card-body"><p class="muted mb-0">{{ $periodLabel }}暂无订单，暂无图表数据。可在上方选择更长的时间范围。</p></div>
     </div>
 @else
     <div class="mc-pair">
         <div class="card">
             <div class="card-head">
                 <div>
-                    <h2>Paid volume</h2>
+                    <h2>成功金额</h2>
                     <div class="mc-sub">PKR {{ number_format($chart['volume'], 2) }} · {{ $periodLabel }}</div>
                 </div>
             </div>
@@ -100,8 +100,8 @@
                                 @endif
                                 <button type="button" class="mc-col"
                                         data-tip-value="PKR {{ number_format($x['volume'], 2) }}"
-                                        data-tip-label="{{ $x['long'] }} · {{ $x['paid'] }} paid of {{ $x['orders'] }}"
-                                        aria-label="{{ $x['long'] }}: PKR {{ number_format($x['volume'], 2) }}, {{ $x['paid'] }} paid of {{ $x['orders'] }} orders">
+                                        data-tip-label="{{ $x['long'] }} · 成功 {{ $x['paid'] }} / {{ $x['orders'] }} 笔"
+                                        aria-label="{{ $x['long'] }}：PKR {{ number_format($x['volume'], 2) }}，成功 {{ $x['paid'] }} / {{ $x['orders'] }} 笔">
                                     <span class="mc-bar" style="height: {{ round($x['volume'] / $chart['top'] * 100, 3) }}%"></span>
                                 </button>
                             @endforeach
@@ -118,8 +118,8 @@
         <div class="card">
             <div class="card-head">
                 <div>
-                    <h2>Success rate</h2>
-                    <div class="mc-sub">{{ $overall }}% overall · {{ number_format($chart['paid']) }} of {{ number_format($chart['orders']) }} paid · {{ $periodLabel }}</div>
+                    <h2>成功率</h2>
+                    <div class="mc-sub">总成功率 {{ $overall }}% · 成功 {{ number_format($chart['paid']) }} / {{ number_format($chart['orders']) }} 笔 · {{ $periodLabel }}</div>
                 </div>
             </div>
             <div class="card-body">
@@ -144,9 +144,9 @@
                                 @endif
                                 <button type="button" class="mc-col"
                                         data-y="{{ $x['rate'] ?? '' }}"
-                                        data-tip-value="{{ $x['rate'] === null ? 'No orders' : $x['rate'].'%' }}"
-                                        data-tip-label="{{ $x['long'] }}{{ $x['orders'] ? ' · '.$x['paid'].' of '.$x['orders'].' paid' : '' }}"
-                                        aria-label="{{ $x['long'] }}: {{ $x['rate'] === null ? 'no orders' : $x['rate'].'% success, '.$x['paid'].' of '.$x['orders'].' paid' }}"></button>
+                                        data-tip-value="{{ $x['rate'] === null ? '无订单' : $x['rate'].'%' }}"
+                                        data-tip-label="{{ $x['long'] }}{{ $x['orders'] ? ' · 成功 '.$x['paid'].' / '.$x['orders'].' 笔' : '' }}"
+                                        aria-label="{{ $x['long'] }}：{{ $x['rate'] === null ? '无订单' : '成功率 '.$x['rate'].'%，成功 '.$x['paid'].' / '.$x['orders'].' 笔' }}"></button>
                             @endforeach
                         </div>
                         <div class="mc-tip" hidden><strong></strong><span></span></div>
@@ -160,11 +160,11 @@
     </div>
 
     <details class="mc-table">
-        <summary>Show as table</summary>
-        <div class="card" style="margin-top: .6rem">
+        <summary>以表格显示</summary>
+        <div class="card" style="margin-top: 10px">
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>{{ ['hour' => 'Hour', 'day' => 'Day', 'month' => 'Month'][$chart['unit']] }}</th><th class="num">Orders</th><th class="num">Paid</th><th class="num">Success</th><th class="num">Paid volume (PKR)</th></tr></thead>
+                    <thead><tr><th>{{ ['hour' => '小时', 'day' => '日期', 'month' => '月份'][$chart['unit']] }}</th><th class="num">订单数</th><th class="num">成功</th><th class="num">成功率</th><th class="num">成功金额 (PKR)</th></tr></thead>
                     <tbody>
                     @foreach ($b as $x)
                         @continue($x['future'])

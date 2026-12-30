@@ -115,8 +115,8 @@ class CallbackUrlEditTest extends TestCase
         $payment = $this->payment($merchant, 'paid', 'https://wrong.example.com/cb');
 
         $this->get(route('merchant.payments.show', $payment->payment_id))->assertOk()
-            ->assertSee('Where this payment')
-            ->assertSee('Save &amp; resend', false);
+            ->assertSee('本订单的回调通知发送地址')   // "where this payment's callback goes"
+            ->assertSee('保存并补发');                 // "save & resend"
 
         $this->put(route('merchant.payments.callback-url', $payment->payment_id), ['callback_url' => 'https://right.example.com/cb', 'resend' => 1])
             ->assertRedirect(route('merchant.payments.show', $payment->payment_id))
@@ -134,8 +134,8 @@ class CallbackUrlEditTest extends TestCase
         $payment = $this->payment($merchant, 'pending');
 
         $this->get(route('merchant.payments.show', $payment->payment_id))->assertOk()
-            ->assertSee('Where this payment')
-            ->assertDontSee('Save &amp; resend', false);
+            ->assertSee('本订单的回调通知发送地址')
+            ->assertDontSee('保存并补发');
 
         $this->put(route('merchant.payments.callback-url', $payment->payment_id), ['callback_url' => 'https://later.example.com/cb'])
             ->assertSessionHas('success');

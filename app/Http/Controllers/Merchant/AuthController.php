@@ -36,7 +36,7 @@ class AuthController extends Controller
         if (! $guard->attempt($credentials)) {
             Audit::log('merchant.portal_login_failed', null, [], ['username' => $credentials['username']], byAdmin: false);
 
-            throw ValidationException::withMessages(['username' => 'These credentials do not match an active merchant login.']);
+            throw ValidationException::withMessages(['username' => __('These credentials do not match an active merchant login.')]);
         }
 
         $request->session()->regenerate();

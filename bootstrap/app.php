@@ -10,6 +10,7 @@ use App\Http\Middleware\EnsureMerchantPortal;
 use App\Http\Middleware\EnsureSuperAdmin;
 use App\Http\Middleware\RecordStaffActivity;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\SetLocale;
 use App\Payments\Exceptions\GatewayException;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -33,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'perm' => EnforcePermission::class,
             'super' => EnsureSuperAdmin::class,
             'staff.activity' => RecordStaffActivity::class,
+            'locale' => SetLocale::class,
             'merchant.portal' => EnsureMerchantPortal::class,
             'sms.device' => AuthenticateSmsDevice::class,
             'verifier.auth' => AuthenticateVerifier::class,

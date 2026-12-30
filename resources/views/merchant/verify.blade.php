@@ -1,25 +1,25 @@
 @extends('layouts.merchant')
 
-@section('title', 'Verify integration')
+@section('title', '对接检测')
 
 @section('content')
     <div class="page-head">
         <div>
-            <h1>Verify integration</h1>
-            <p>Check that your website uses the right credentials and signs requests the way the <a href="{{ route('docs') }}" target="_blank">API docs</a> describe.</p>
+            <h1>对接检测</h1>
+            <p>检查您的网站是否使用了正确的密钥，并按照 <a href="{{ route('docs') }}" target="_blank">API 文档</a> 的方式对请求签名。</p>
         </div>
     </div>
 
     <div class="card" id="credentials">
-        <div class="card-head"><h2>1. Check API key and secret</h2></div>
+        <div class="card-head"><h2>1. 校验 API Key 和密钥</h2></div>
         <div class="card-body">
-            <p class="muted mt-0">Paste the values configured in your website. They are compared on the server and never shown back.</p>
+            <p class="muted mt-0">粘贴您网站中配置的值。服务器仅做比对，不会回显。</p>
             @if ($check = session('credential_check'))
                 <div class="alert alert--{{ $check['key'] && $check['secret'] ? 'success' : 'danger' }}">
-                    API key: <strong>{{ $check['key'] ? 'matches' : 'does not match' }}</strong> ·
-                    API secret: <strong>{{ $check['secret'] ? 'matches' : 'does not match' }}</strong>
+                    API Key：<strong>{{ $check['key'] ? '一致' : '不一致' }}</strong> ·
+                    API 密钥：<strong>{{ $check['secret'] ? '一致' : '不一致' }}</strong>
                     @unless ($check['secret'])
-                        <div>If you rotated the secret, update your website with the new one (Credentials page).</div>
+                        <div>如果您已重置密钥，请在网站中更新为新的密钥（首页 → API 凭证）。</div>
                     @endunless
                 </div>
             @endif
@@ -27,44 +27,44 @@
                 @csrf
                 <div class="grid grid-2">
                     <div class="form-row">
-                        <label for="api_key">API key</label>
+                        <label for="api_key">API Key</label>
                         <input id="api_key" type="text" name="api_key" required autocomplete="off" placeholder="pk_…">
                     </div>
                     <div class="form-row">
-                        <label for="api_secret">API secret</label>
+                        <label for="api_secret">API 密钥 (Secret)</label>
                         <input id="api_secret" type="password" name="api_secret" required autocomplete="off" placeholder="sk_…">
                     </div>
                 </div>
-                <button type="submit" class="btn btn--primary">Check credentials</button>
+                <button type="submit" class="btn btn--primary">校验密钥</button>
             </form>
         </div>
     </div>
 
     <div class="card" id="signature">
-        <div class="card-head"><h2>2. Check a request signature</h2></div>
+        <div class="card-head"><h2>2. 校验请求签名</h2></div>
         <div class="card-body">
-            <p class="muted mt-0">Copy the values your code used for one request. The server rebuilds the string to sign and the expected <span class="mono">X-Signature</span> with your secret.</p>
+            <p class="muted mt-0">复制您的代码在某次请求中使用的值。服务器将用您的密钥重新生成待签名字符串和正确的 <span class="mono">X-Signature</span>。</p>
 
             @if ($sig = session('signature_check'))
                 <div class="alert alert--{{ $sig['match'] ? 'success' : 'danger' }}">
-                    Signature <strong>{{ $sig['match'] ? 'is correct' : 'does not match' }}</strong>.
+                    签名<strong>{{ $sig['match'] ? '正确' : '不正确' }}</strong>。
                     @unless ($sig['fresh'])
-                        Timestamp is {{ abs($sig['age']) }} seconds {{ $sig['age'] >= 0 ? 'old' : 'in the future' }}; the API only accepts ±{{ config('gateway.signature_tolerance') }} seconds.
+                        时间戳{{ $sig['age'] >= 0 ? '已过去' : '超前' }} {{ abs($sig['age']) }} 秒；接口仅接受 ±{{ config('gateway.signature_tolerance') }} 秒以内的请求。
                     @endunless
                 </div>
                 <div class="grid grid-2">
                     <div>
-                        <h3>String to sign (⏎ = newline)</h3>
+                        <h3>待签名字符串（⏎ = 换行）</h3>
                         <pre class="json">{{ str_replace("\n", "⏎\n", $sig['canonical']) }}</pre>
                     </div>
                     <div>
-                        <h3>Expected X-Signature</h3>
+                        <h3>正确的 X-Signature</h3>
                         <pre class="json">{{ $sig['expected'] }}</pre>
                     </div>
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('merchant.verify.signature') }}" style="margin-top: 1rem">
+            <form method="POST" action="{{ route('merchant.verify.signature') }}" style="margin-top: 16px">
                 @csrf
                 <div class="grid grid-3">
                     <div class="form-row">
@@ -72,7 +72,7 @@
                         <input id="sig_timestamp" type="text" name="sig_timestamp" value="{{ old('sig_timestamp', time()) }}" required>
                     </div>
                     <div class="form-row">
-                        <label for="sig_method">Method</label>
+                        <label for="sig_method">请求方法</label>
                         <select id="sig_method" name="sig_method">
                             @foreach (['POST', 'GET'] as $method)
                                 <option @selected(old('sig_method', 'POST') === $method)>{{ $method }}</option>
@@ -80,46 +80,46 @@
                         </select>
                     </div>
                     <div class="form-row">
-                        <label for="sig_uri">Request URI</label>
+                        <label for="sig_uri">请求 URI</label>
                         <input id="sig_uri" type="text" name="sig_uri" value="{{ old('sig_uri', parse_url(url('/api/v1/payments'), PHP_URL_PATH)) }}" required>
                     </div>
                 </div>
                 <div class="form-row">
-                    <label for="sig_body">Raw request body (empty for GET)</label>
+                    <label for="sig_body">原始请求体（GET 请求留空）</label>
                     <textarea id="sig_body" name="sig_body" rows="5" class="mono" placeholder='{"amount":1500,"order_id":"ORDER-1"}'>{{ old('sig_body') }}</textarea>
                 </div>
                 <div class="form-row">
-                    <label for="sig_signature">X-Signature you sent</label>
+                    <label for="sig_signature">您发送的 X-Signature</label>
                     <input id="sig_signature" type="text" name="sig_signature" value="{{ old('sig_signature') }}" required class="mono">
                 </div>
-                <button type="submit" class="btn btn--primary">Check signature</button>
+                <button type="submit" class="btn btn--primary">校验签名</button>
             </form>
         </div>
     </div>
 
     <div class="card" id="callback">
-        <div class="card-head"><h2>3. Test your callback (sandbox)</h2></div>
+        <div class="card-head"><h2>3. 测试回调（沙箱）</h2></div>
         <div class="card-body">
             <p class="muted mt-0">
-                Sends a signed callback to your server exactly like a real one, for a made-up payment. It carries
-                <span class="mono">"sandbox": true</span> and the header <span class="mono">X-Sandbox: true</span>.
-                No payment is created and your balance does not change. In production, your handler should
-                <strong>never fulfil an order from a sandbox callback</strong>.
+                针对一笔模拟订单，向您的服务器发送与正式回调完全相同的签名回调。回调内容包含
+                <span class="mono">"sandbox": true</span>，请求头包含 <span class="mono">X-Sandbox: true</span>。
+                不会创建订单，余额也不会变化。正式环境中，您的回调处理程序
+                <strong>绝不能根据沙箱回调为订单发货</strong>。
             </p>
 
             @if ($cb = session('callback_test'))
                 <div class="alert alert--{{ $cb['success'] ? 'success' : 'danger' }}">
                     @if ($cb['success'])
-                        Your server answered <strong>HTTP {{ $cb['code'] }}</strong> in {{ $cb['duration_ms'] }} ms. The callback was accepted.
+                        您的服务器在 {{ $cb['duration_ms'] }} ms 内返回 <strong>HTTP {{ $cb['code'] }}</strong>，回调已被接收。
                     @elseif ($cb['code'])
-                        Your server answered <strong>HTTP {{ $cb['code'] }}</strong> in {{ $cb['duration_ms'] }} ms. Respond with 2xx to accept a callback.
+                        您的服务器在 {{ $cb['duration_ms'] }} ms 内返回 <strong>HTTP {{ $cb['code'] }}</strong>。接收回调时请返回 2xx 状态码。
                     @else
-                        Could not reach your server: {{ $cb['error'] }}
+                        无法连接到您的服务器：{{ $cb['error'] }}
                     @endif
                 </div>
                 <div class="grid grid-2">
                     <div>
-                        <h3>Request we sent</h3>
+                        <h3>发送的请求</h3>
                         <pre class="json">POST {{ $cb['url'] }}
 @foreach ($cb['headers'] as $name => $value){{ $name }}: {{ $value }}
 @endforeach
@@ -127,18 +127,18 @@
 {{ $cb['request_body'] }}</pre>
                     </div>
                     <div>
-                        <h3>Your server's response</h3>
+                        <h3>您的服务器响应</h3>
                         <pre class="json">{{ $cb['code'] ? 'HTTP '.$cb['code']."\n\n" : '' }}{{ \Illuminate\Support\Str::limit((string) ($cb['error'] ?? $cb['body'] ?? ''), 1500) }}</pre>
                     </div>
                 </div>
-                <p class="hint">Check the signature like this: <span class="mono">hex(HMAC-SHA256(api_secret, X-Timestamp + "." + raw_body))</span> must equal <span class="mono">X-Signature</span>.</p>
+                <p class="hint">验签方法：<span class="mono">hex(HMAC-SHA256(api_secret, X-Timestamp + "." + raw_body))</span> 必须等于 <span class="mono">X-Signature</span>。</p>
             @endif
 
-            <form method="POST" action="{{ route('merchant.verify.callback') }}" style="margin-top: 1rem">
+            <form method="POST" action="{{ route('merchant.verify.callback') }}" style="margin-top: 16px">
                 @csrf
                 <div class="grid grid-3">
                     <div class="form-row">
-                        <label for="cb_event">Event</label>
+                        <label for="cb_event">事件</label>
                         <select id="cb_event" name="cb_event">
                             @foreach (['paid' => 'payment.paid', 'expired' => 'payment.expired', 'failed' => 'payment.failed'] as $value => $label)
                                 <option value="{{ $value }}" @selected(old('cb_event', 'paid') === $value)>{{ $label }}</option>
@@ -146,40 +146,40 @@
                         </select>
                     </div>
                     <div class="form-row">
-                        <label for="cb_amount">Amount (PKR)</label>
+                        <label for="cb_amount">金额 (PKR)</label>
                         <input id="cb_amount" type="number" name="cb_amount" step="0.01" min="0.01" value="{{ old('cb_amount', '100.00') }}" required>
                     </div>
                     <div class="form-row">
-                        <label for="cb_order_id">Order ID (optional)</label>
+                        <label for="cb_order_id">商户订单号（选填）</label>
                         <input id="cb_order_id" type="text" name="cb_order_id" value="{{ old('cb_order_id') }}" maxlength="64" class="mono" placeholder="SANDBOX-XXXXXX">
                     </div>
                 </div>
                 <div class="form-row">
-                    <label for="cb_url">Callback URL</label>
+                    <label for="cb_url">回调地址</label>
                     <input id="cb_url" type="url" name="cb_url" value="{{ old('cb_url') }}" maxlength="255" class="mono"
                            placeholder="{{ $merchant->callback_url ?: 'https://your-site.com/payments/callback' }}">
                     <div class="hint">
                         @if ($merchant->callback_url)
-                            Leave empty to use your default: <span class="mono">{{ $merchant->callback_url }}</span>
+                            留空则使用默认地址：<span class="mono">{{ $merchant->callback_url }}</span>
                         @else
-                            No default callback URL is set for your account; enter one here.
+                            您的账户未设置默认回调地址，请在此填写。
                         @endif
                     </div>
                 </div>
-                <button type="submit" class="btn btn--primary"><x-icon name="send" :size="16" /> Send test callback</button>
+                <button type="submit" class="btn btn--primary"><x-icon name="send" :size="16" /> 发送测试回调</button>
             </form>
         </div>
     </div>
 
     <div class="card">
-        <div class="card-head"><h2>Common mistakes</h2></div>
+        <div class="card-head"><h2>常见错误</h2></div>
         <div class="card-body">
             <ul class="mb-0">
-                <li>Sign the <strong>exact</strong> body bytes you send (encode JSON once, sign that string, send that string).</li>
-                <li>The URI is the path plus query string, e.g. <span class="mono">{{ parse_url(url('/api/v1/payments'), PHP_URL_PATH) }}</span>, not the full URL.</li>
-                <li>Method in capitals, timestamp in <strong>seconds</strong>, signature in lowercase hex.</li>
-                <li>Every <span class="mono">POST</span> needs an <span class="mono">Idempotency-Key</span>; reuse it only to retry the same order.</li>
-                <li>A signature can be used once; build a new one (new timestamp) for every request.</li>
+                <li>对实际发送的<strong>完全相同</strong>的请求体字节签名（JSON 只编码一次，对该字符串签名，再发送该字符串）。</li>
+                <li>URI 为路径加查询字符串，例如 <span class="mono">{{ parse_url(url('/api/v1/payments'), PHP_URL_PATH) }}</span>，而不是完整网址。</li>
+                <li>请求方法使用大写，时间戳单位为<strong>秒</strong>，签名为小写十六进制。</li>
+                <li>每个 <span class="mono">POST</span> 都需要 <span class="mono">Idempotency-Key</span>；仅在重试同一订单时复用。</li>
+                <li>签名只能使用一次；每次请求都需重新生成（使用新的时间戳）。</li>
             </ul>
         </div>
     </div>

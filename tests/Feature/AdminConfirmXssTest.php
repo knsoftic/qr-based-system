@@ -45,6 +45,8 @@ class AdminConfirmXssTest extends TestCase
     {
         $this->actingAs($this->makeAdmin());
 
-        $this->get(route('admin.dashboard'))->assertOk()->assertSee("getAttribute('data-confirm')", false);
+        // The handler lives in the shared console script that every admin page loads.
+        $this->get(route('admin.dashboard'))->assertOk()->assertSee('js/console.js', false);
+        $this->assertStringContainsString("getAttribute('data-confirm')", file_get_contents(public_path('js/console.js')));
     }
 }
